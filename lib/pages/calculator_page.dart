@@ -1,0 +1,443 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/aql.dart';
+import '../core/calculators.dart';
+import '../core/formulas.dart';
+import '../core/localization.dart';
+import '../core/providers.dart';
+import '../widgets/widgets.dart';
+
+/// Generic calculator page: renders any [CalcDef] — inputs, formula,
+/// Calculate button, result card (with copy) and history saving.
+/// Special ids route to [CountConverterPage], [AqlPage] and [UnitConverterPage].
+class CalculatorPage extends ConsumerStatefulWidget {
+  const CalculatorPage({super.key, required this.calcId});
+  final String calcId;
+
+  @override
+  ConsumerState<CalculatorPage> createState() => _CalculatorPageState();
+}
+
+class _CalculatorPageState extends ConsumerState<CalculatorPage> {
+  final Map<String, TextEditingController> _controllers = {};
+  List<CalcResult>? _results;
+
+  @override
+  void dispose() {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController _controllerFor(CalcInput input) => _controllers.putIfAbsent(
+        input.key,
+        () => TextEditingController(
+            text: input.defaultValue == null ? '' : _trimNum(input.defaultValue!)),
+      );
+
+  static String _trimNum(double v) {
+    final s = v.toStringAsFixed(4);
+    return s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  }
+
+  void _calculate(CalcDef def, bool isBn) {
+    final values = <String, double>{};
+    for (final input in def.inputs) {
+      final parsed = double.tryParse(_controllerFor(input).text.trim());
+      if (parsed == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${input.label(isBn)}: ${tr('enterValue', isBn)}')),
+        );
+        return;
+      }
+      values[input.key] = parsed;
+    }
+    final results = def.compute(values, {});
+    setState(() => _results = results);
+    final prefs = ref.read(sharedPrefsProvider);
+    ref.read(historyProvider.notifier).add(
+          HistoryEntry(
+            calcId: def.id,
+            title: def.title(isBn),
+            summary: results.map((r) => '${r.label(isBn)}: ${r.value} ${r.unit}').join(' • '),
+            at: DateTime.now(),
+          ),
+          prefs,
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBn = ref.watch(isBnProvider);
+    final def = findCalculator(widget.calcId);
+    if (def == null) {
+      return Scaffold(appBar: AppBar(), body: Center(child: Text(tr('noResults', isBn))));
+    }
+    if (def.special == 'count') return const CountConverterPage();
+    if (def.special == 'aql') return const AqlPage();
+    if (def.special == 'unit') return const UnitConverterPage();
+
+    final prefs = ref.read(sharedPrefsProvider);
+    final isFav = ref.watch(favoritesProvider).contains(def.id);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(def.title(isBn)),
+        actions: [
+          IconButton(
+            icon: Icon(isFav ? Icons.star : Icons.star_border,
+                color: isFav ? Theme.of(context).colorScheme.primary : null),
+            onPressed: () => ref.read(favoritesProvider.notifier).toggle(def.id, prefs),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          FormulaBox(text: def.formula(isBn)),
+          const SizedBox(height: 16),
+          Text(tr('inputs', isBn), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          for (final input in def.inputs) ...[
+            NumField(label: input.label(isBn), controller: _controllerFor(input), unit: input.unit),
+            const SizedBox(height: 10),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => _calculate(def, isBn),
+                  child: Text(tr('calculate', isBn)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton(
+                onPressed: () {
+                  setState(() {
+                    _results = null;
+                    for (final input in def.inputs) {
+                      _controllerFor(input).text =
+                          input.defaultValue == null ? '' : _trimNum(input.defaultValue!);
+                    }
+                  });
+                },
+                child: Text(tr('reset', isBn)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (_results != null)
+            ResultCard(
+              results: _results!,
+              isBn: isBn,
+              onCopy: (_) => ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(tr('copied', isBn)))),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Count Converter (bidirectional Ne / Tex / Denier / Nm) ────────────────
+class CountConverterPage extends ConsumerStatefulWidget {
+  const CountConverterPage({super.key});
+  @override
+  ConsumerState<CountConverterPage> createState() => _CountConverterPageState();
+}
+
+class _CountConverterPageState extends ConsumerState<CountConverterPage> {
+  final _ne = TextEditingController(text: '30');
+  final _tex = TextEditingController();
+  final _denier = TextEditingController();
+  final _nm = TextEditingController();
+  bool _updating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateFrom('Ne');
+  }
+
+  @override
+  void dispose() {
+    _ne.dispose();
+    _tex.dispose();
+    _denier.dispose();
+    _nm.dispose();
+    super.dispose();
+  }
+
+  static String _fmt(double v) {
+    final s = v.toStringAsFixed(2);
+    return s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  }
+
+  void _updateFrom(String from) {
+    if (_updating) return;
+    _updating = true;
+    final src = switch (from) {
+      'Ne' => _ne,
+      'Tex' => _tex,
+      'Denier' => _denier,
+      _ => _nm,
+    };
+    final value = double.tryParse(src.text.trim());
+    if (value != null && value > 0) {
+      final all = SpinningFormulas.convertCount(value, from);
+      // Setting controller.text does NOT fire onChanged, so no loop.
+      if (from != 'Ne') _ne.text = _fmt(all['Ne']!);
+      if (from != 'Tex') _tex.text = _fmt(all['Tex']!);
+      if (from != 'Denier') _denier.text = _fmt(all['Denier']!);
+      if (from != 'Nm') _nm.text = _fmt(all['Nm']!);
+    }
+    _updating = false;
+  }
+
+  void _saveHistory() {
+    final prefs = ref.read(sharedPrefsProvider);
+    final isBn = ref.read(isBnProvider);
+    ref.read(historyProvider.notifier).add(
+          HistoryEntry(
+            calcId: 'sp-count',
+            title: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion',
+            summary: 'Ne ${_ne.text} • Tex ${_tex.text} • Denier ${_denier.text} • Nm ${_nm.text}',
+            at: DateTime.now(),
+          ),
+          prefs,
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBn = ref.watch(isBnProvider);
+    return Scaffold(
+      appBar: AppBar(title: Text(isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const FormulaBox(text: 'Tex = 590.5 / Ne  •  Denier = 5315 / Ne  •  Nm = Ne × 1.693'),
+          const SizedBox(height: 12),
+          Text(tr('bidirectionalHint', isBn), style: TextStyle(color: Theme.of(context).hintColor)),
+          const SizedBox(height: 16),
+          NumField(label: 'Ne', controller: _ne, onChanged: (_) => _updateFrom('Ne')),
+          const SizedBox(height: 10),
+          NumField(label: 'Tex', controller: _tex, onChanged: (_) => _updateFrom('Tex')),
+          const SizedBox(height: 10),
+          NumField(label: 'Denier', controller: _denier, onChanged: (_) => _updateFrom('Denier')),
+          const SizedBox(height: 10),
+          NumField(label: 'Nm', controller: _nm, onChanged: (_) => _updateFrom('Nm')),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: () {
+              _saveHistory();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(isBn ? 'সংরক্ষিত হয়েছে' : 'Saved to history')),
+              );
+            },
+            child: Text(isBn ? 'সংরক্ষণ করুন' : 'Save to History'),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            isBn
+                ? 'টিপস: Ne ফিল্ডে 30 লিখলে Tex ≈ 19.68, Denier ≈ 177.17, Nm ≈ 50.79 হবে।'
+                : 'Tip: Ne 30 gives Tex ≈ 19.68, Denier ≈ 177.17, Nm ≈ 50.79.',
+            style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── AQL Sampling (ISO 2859-1) ──────────────────────────────────────────────
+class AqlPage extends ConsumerStatefulWidget {
+  const AqlPage({super.key});
+  @override
+  ConsumerState<AqlPage> createState() => _AqlPageState();
+}
+
+class _AqlPageState extends ConsumerState<AqlPage> {
+  final _lot = TextEditingController(text: '1000');
+  final _defects = TextEditingController(text: '0');
+  String _aql = '2.5';
+  String _level = 'G2';
+  AqlResult? _result;
+
+  @override
+  void dispose() {
+    _lot.dispose();
+    _defects.dispose();
+    super.dispose();
+  }
+
+  void _calculate(bool isBn) {
+    final lot = int.tryParse(_lot.text.trim());
+    if (lot == null) return;
+    setState(() => _result = getAqlResult(lot, _aql, _level));
+    if (_result != null) {
+      final prefs = ref.read(sharedPrefsProvider);
+      ref.read(historyProvider.notifier).add(
+            HistoryEntry(
+              calcId: 'tt-aql',
+              title: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
+              summary: 'Lot $lot • AQL $_aql • Sample ${_result!.sample} • Ac ${_result!.accept} / Re ${_result!.reject}',
+              at: DateTime.now(),
+            ),
+            prefs,
+          );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBn = ref.watch(isBnProvider);
+    final found = int.tryParse(_defects.text.trim()) ?? 0;
+    final passed = _result != null && found <= _result!.accept;
+    return Scaffold(
+      appBar: AppBar(title: Text(isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const FormulaBox(text: 'ISO 2859-1 — General Inspection Level II (G2) default'),
+          const SizedBox(height: 16),
+          NumField(label: tr('lotSize', isBn), controller: _lot),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _aql,
+            decoration: InputDecoration(labelText: tr('aqlLevel', isBn)),
+            items: ['1.0', '1.5', '2.5', '4.0']
+                .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                .toList(),
+            onChanged: (v) => setState(() => _aql = v!),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _level,
+            decoration: InputDecoration(labelText: tr('inspectionLevel', isBn)),
+            items: ['G1', 'G2', 'G3']
+                .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                .toList(),
+            onChanged: (v) => setState(() => _level = v!),
+          ),
+          const SizedBox(height: 10),
+          NumField(label: tr('defectsFound', isBn), controller: _defects),
+          const SizedBox(height: 16),
+          ElevatedButton(onPressed: () => _calculate(isBn), child: Text(tr('calculate', isBn))),
+          const SizedBox(height: 16),
+          if (_result != null)
+            ResultCard(
+              isBn: isBn,
+              onCopy: (_) => ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(tr('copied', isBn)))),
+              results: [
+                rt(tr('lotRange', isBn), tr('lotRange', isBn), _result!.range),
+                CalcResult(labelBn: 'স্যাম্পল সাইজ', labelEn: 'Sample Size', value: '${_result!.sample}'),
+                CalcResult(labelBn: 'Accept (Ac)', labelEn: 'Accept (Ac)', value: '${_result!.accept}'),
+                CalcResult(labelBn: 'Reject (Re)', labelEn: 'Reject (Re)', value: '${_result!.reject}'),
+                rt(tr('verdict', isBn), tr('verdict', isBn),
+                    found <= _result!.accept ? tr('pass', isBn) : tr('fail', isBn)),
+              ],
+            ),
+          if (_result != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              passed
+                  ? (isBn ? '✅ পাওয়া ডিফেক্ট ($found) Accept সংখ্যার মধ্যে আছে — লট পাস।'
+                          : '✅ Defects found ($found) are within Accept — lot passes.')
+                  : (isBn ? '❌ পাওয়া ডিফেক্ট ($found) Accept সংখ্যা ছাড়িয়ে গেছে — লট ফেল।'
+                          : '❌ Defects found ($found) exceed Accept — lot fails.'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Unit Converter ─────────────────────────────────────────────────────────
+class UnitConverterPage extends ConsumerStatefulWidget {
+  const UnitConverterPage({super.key});
+  @override
+  ConsumerState<UnitConverterPage> createState() => _UnitConverterPageState();
+}
+
+class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
+  final _value = TextEditingController(text: '100');
+  String _type = 'length';
+  String _dir = 'm→yd';
+
+  static const Map<String, List<String>> _dirs = {
+    'length': ['m→yd', 'yd→m', 'cm→in', 'in→cm'],
+    'weight': ['kg→lb', 'lb→kg', 'g→oz'],
+    'temperature': ['°C→°F', '°F→°C'],
+  };
+
+  double _convert(double v) {
+    switch (_dir) {
+      case 'm→yd': return UnitConverters.metersToYards(v);
+      case 'yd→m': return UnitConverters.yardsToMeters(v);
+      case 'cm→in': return UnitConverters.cmToInch(v);
+      case 'in→cm': return UnitConverters.inchToCm(v);
+      case 'kg→lb': return UnitConverters.kgToLb(v);
+      case 'lb→kg': return UnitConverters.lbToKg(v);
+      case 'g→oz': return UnitConverters.gramToOunce(v);
+      case '°C→°F': return UnitConverters.celsiusToFahrenheit(v);
+      case '°F→°C': return UnitConverters.fahrenheitToCelsius(v);
+      default: return v;
+    }
+  }
+
+  @override
+  void dispose() {
+    _value.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBn = ref.watch(isBnProvider);
+    final v = double.tryParse(_value.text.trim());
+    final out = v == null ? null : _convert(v);
+    return Scaffold(
+      appBar: AppBar(title: Text(isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _type,
+            decoration: InputDecoration(labelText: tr('unitType', isBn)),
+            items: [
+              DropdownMenuItem(value: 'length', child: Text(isBn ? 'দৈর্ঘ্য' : 'Length')),
+              DropdownMenuItem(value: 'weight', child: Text(isBn ? 'ওজন' : 'Weight')),
+              DropdownMenuItem(value: 'temperature', child: Text(isBn ? 'তাপমাত্রা' : 'Temperature')),
+            ],
+            onChanged: (nv) => setState(() {
+              _type = nv!;
+              _dir = _dirs[_type]!.first;
+            }),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _dir,
+            items: _dirs[_type]!.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+            onChanged: (nv) => setState(() => _dir = nv!),
+          ),
+          const SizedBox(height: 10),
+          NumField(label: tr('fromValue', isBn), controller: _value, onChanged: (_) => setState(() {})),
+          const SizedBox(height: 16),
+          if (out != null)
+            ResultCard(
+              isBn: isBn,
+              onCopy: (_) => ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(tr('copied', isBn)))),
+              results: [CalcResult(labelBn: 'ফলাফল', labelEn: 'Result', value: out.toStringAsFixed(2))],
+            ),
+        ],
+      ),
+    );
+  }
+}

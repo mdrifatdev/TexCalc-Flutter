@@ -81,6 +81,8 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
 
     final prefs = ref.read(sharedPrefsProvider);
     final isFav = ref.watch(favoritesProvider).contains(def.id);
+    final cat = categories.firstWhere((k) => k.id == def.category, orElse: () => categories.first);
+    final accent = categoryColor(def.category);
 
     return Scaffold(
       appBar: AppBar(
@@ -94,17 +96,47 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
+          // Premium category chip.
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(categoryIcon(def.category), size: 15, color: accent),
+                  const SizedBox(width: 6),
+                  Text(cat.title(isBn),
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: accent)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
           FormulaBox(text: def.formula(isBn)),
-          const SizedBox(height: 16),
-          Text(tr('inputs', isBn), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Container(width: 4, height: 18, decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                borderRadius: BorderRadius.circular(2),
+              )),
+              const SizedBox(width: 8),
+              Text(tr('inputs', isBn), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          const SizedBox(height: 12),
           for (final input in def.inputs) ...[
             NumField(label: input.label(isBn), controller: _controllerFor(input), unit: input.unit),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -128,7 +160,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           if (_results != null)
             ResultCard(
               results: _results!,
@@ -217,7 +249,7 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
     return Scaffold(
       appBar: AppBar(title: Text(isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           const FormulaBox(text: 'Tex = 590.5 / Ne  •  Denier = 5315 / Ne  •  Nm = Ne × 1.693'),
           const SizedBox(height: 12),
@@ -300,7 +332,7 @@ class _AqlPageState extends ConsumerState<AqlPage> {
     return Scaffold(
       appBar: AppBar(title: Text(isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           const FormulaBox(text: 'ISO 2859-1 — General Inspection Level II (G2) default'),
           const SizedBox(height: 16),
@@ -405,7 +437,7 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
     return Scaffold(
       appBar: AppBar(title: Text(isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           DropdownButtonFormField<String>(
             initialValue: _type,

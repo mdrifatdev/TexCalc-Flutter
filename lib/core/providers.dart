@@ -128,39 +128,89 @@ final historyProvider = NotifierProvider<HistoryNotifier, List<HistoryEntry>>(Hi
 
 // ─── Theme ──────────────────────────────────────────────────────────────────
 const Color texAccent = Color(0xFFF59E0B); // same accent as the React app
+const Color texAccentDeep = Color(0xFFD97706);
+const Color texGold = Color(0xFFFBBF24);
 
+/// Premium dark/light theme: deep layered backgrounds, subtle hairline
+/// borders on cards, warm light theme, larger radii, amber/gold brand.
 ThemeData buildTheme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
   final scheme = ColorScheme.fromSeed(
     seedColor: texAccent,
     brightness: brightness,
     primary: texAccent,
+    secondary: texGold,
+  );
+  final borderColor =
+      isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.07);
+  final cardBorder = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(20),
+    side: BorderSide(color: borderColor, width: 1),
   );
   return ThemeData(
     colorScheme: scheme,
     brightness: brightness,
     useMaterial3: true,
-    scaffoldBackgroundColor: isDark ? const Color(0xFF0F1117) : const Color(0xFFF8F9FC),
-    cardColor: isDark ? const Color(0xFF1A1D27) : Colors.white,
-    appBarTheme: AppBarTheme(
-      backgroundColor: isDark ? const Color(0xFF0F1117) : const Color(0xFFF8F9FC),
-      foregroundColor: isDark ? Colors.white : Colors.black87,
+    scaffoldBackgroundColor: isDark ? const Color(0xFF0A0C11) : const Color(0xFFFAF7F2),
+    cardColor: isDark ? const Color(0xFF14171F) : Colors.white,
+    dividerColor: borderColor,
+    cardTheme: CardThemeData(
       elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: cardBorder,
+      color: isDark ? const Color(0xFF14171F) : Colors.white,
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: isDark ? const Color(0xFF0A0C11) : const Color(0xFFFAF7F2),
+      foregroundColor: isDark ? Colors.white : const Color(0xFF1A1A1A),
+      elevation: 0,
+      scrolledUnderElevation: 0,
       centerTitle: false,
+      titleTextStyle: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+        color: isDark ? Colors.white : const Color(0xFF1A1A1A),
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: isDark ? const Color(0xFF232635) : const Color(0xFFEFF1F6),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      fillColor: isDark ? const Color(0xFF1C2029) : Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: borderColor, width: 1),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: borderColor, width: 1),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: texAccent, width: 1.5),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: texAccent,
         foregroundColor: Colors.black,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
       ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: isDark ? Colors.white : const Color(0xFF1A1A1A),
+        side: BorderSide(color: borderColor, width: 1),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
   );
 }

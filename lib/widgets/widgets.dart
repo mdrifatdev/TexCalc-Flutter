@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/calculators.dart';
+import '../core/providers.dart';
 
 IconData categoryIcon(String id) {
   switch (id) {
@@ -24,21 +25,109 @@ IconData categoryIcon(String id) {
   }
 }
 
+/// Per-category accent colour — amber stays the brand colour, each
+/// category gets its own jewel tone for its icon tile / badge.
+Color categoryColor(String id) {
+  switch (id) {
+    case 'spinning':
+      return texAccent;
+    case 'weaving':
+      return const Color(0xFF38BDF8);
+    case 'knitting':
+      return const Color(0xFFF472B6);
+    case 'dyeing':
+      return const Color(0xFF2DD4BF);
+    case 'garments':
+      return const Color(0xFFA78BFA);
+    case 'ttqc':
+      return const Color(0xFF34D399);
+    case 'converter':
+      return const Color(0xFFFB923C);
+    default:
+      return texAccent;
+  }
+}
+
+/// Two-stop gradient for a category icon tile: accent -> a deeper shade.
+List<Color> categoryGradient(String id) {
+  final c = categoryColor(id);
+  return [c, Color.lerp(c, Colors.black, 0.28) ?? c];
+}
+
+/// Gradient icon tile used for categories and calculator rows.
+class CategoryIconTile extends StatelessWidget {
+  const CategoryIconTile({super.key, required this.categoryId, this.size = 48});
+  final String categoryId;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = categoryGradient(categoryId);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: colors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(size * 0.28),
+        boxShadow: [
+          BoxShadow(
+            color: colors.first.withValues(alpha: 0.35),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Icon(categoryIcon(categoryId), color: Colors.white, size: size * 0.5),
+    );
+  }
+}
+
 class FormulaBox extends StatelessWidget {
   const FormulaBox({super.key, required this.text});
   final String text;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
+        gradient: LinearGradient(
+          colors: [
+            scheme.primary.withValues(alpha: 0.14),
+            scheme.primary.withValues(alpha: 0.04),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.30)),
       ),
-      child: Text(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 4,
+            height: 20,
+            margin: const EdgeInsets.only(right: 12, top: 2),
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5, height: 1.5),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -51,56 +140,95 @@ class ResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final text = results.map((r) => '${r.label(isBn)}: ${r.value}${r.unit.isNotEmpty ? ' ${r.unit}' : ''}').join('\n');
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Gold accent strip.
+          Container(
+            height: 4,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(colors: [texAccent, texGold, texAccentDeep]),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+            child: Row(
               children: [
-                const Icon(Icons.analytics_outlined, size: 20),
-                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(Icons.analytics_outlined, size: 20, color: scheme.primary),
+                ),
+                const SizedBox(width: 10),
                 Text(isBn ? 'ফলাফল' : 'Result',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const Spacer(),
                 IconButton(
                   tooltip: isBn ? 'কপি' : 'Copy',
+                  style: IconButton.styleFrom(
+                    backgroundColor: scheme.primary.withValues(alpha: 0.12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: text));
                     onCopy(text);
                   },
-                  icon: const Icon(Icons.copy, size: 20),
+                  icon: Icon(Icons.copy, size: 18, color: scheme.primary),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            for (final r in results) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(child: Text(r.label(isBn), style: TextStyle(color: Theme.of(context).hintColor))),
-                    const SizedBox(width: 12),
-                    Text(
-                      '${r.value}${r.unit.isNotEmpty ? ' ${r.unit}' : ''}',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+            child: Column(
+              children: [
+                for (var i = 0; i < results.length; i++) ...[
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: i == 0 ? 10 : 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            results[i].label(isBn),
+                            style: TextStyle(
+                              color: Theme.of(context).hintColor,
+                              fontSize: i == 0 ? 13 : 14,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Text(
+                            '${results[i].value}${results[i].unit.isNotEmpty ? ' ${results[i].unit}' : ''}',
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              fontSize: i == 0 ? 30 : 22,
+                              fontWeight: FontWeight.bold,
+                              height: 1.1,
+                              color: i == 0 ? scheme.primary : null,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-            ],
-          ],
-        ),
+                  ),
+                  if (i < results.length - 1) const Divider(height: 1),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -118,9 +246,19 @@ class NumField extends StatelessWidget {
     return TextField(
       controller: controller,
       onChanged: onChanged,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]'))],
-      decoration: InputDecoration(labelText: label, suffixText: unit.isEmpty ? null : unit),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(fontSize: 14),
+        suffixText: unit.isEmpty ? null : unit,
+        suffixStyle: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
     );
   }
 }

@@ -151,6 +151,8 @@ ThemeData buildTheme(Brightness brightness) {
     colorScheme: scheme,
     brightness: brightness,
     useMaterial3: true,
+    // Bundled Sora font (assets/fonts/) — works fully offline.
+    fontFamily: 'Sora',
     scaffoldBackgroundColor: isDark ? const Color(0xFF0A0C11) : const Color(0xFFFAF7F2),
     cardColor: isDark ? const Color(0xFF14171F) : Colors.white,
     dividerColor: borderColor,

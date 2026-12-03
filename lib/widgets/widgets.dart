@@ -133,10 +133,13 @@ class FormulaBox extends StatelessWidget {
 }
 
 class ResultCard extends StatelessWidget {
-  const ResultCard({super.key, required this.results, required this.isBn, required this.onCopy});
+  const ResultCard({super.key, required this.results, required this.isBn, required this.onCopy, this.onShare});
   final List<CalcResult> results;
   final bool isBn;
   final void Function(String text) onCopy;
+  /// When provided, a Share button appears next to Copy and opens the
+  /// system share sheet with the calculation (see buildShareText).
+  final void Function()? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -172,6 +175,18 @@ class ResultCard extends StatelessWidget {
                 Text(isBn ? 'ফলাফল' : 'Result',
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const Spacer(),
+                if (onShare != null) ...[
+                  IconButton(
+                    tooltip: isBn ? 'শেয়ার' : 'Share',
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.primary.withValues(alpha: 0.12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: onShare,
+                    icon: Icon(Icons.share, size: 18, color: scheme.primary),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 IconButton(
                   tooltip: isBn ? 'কপি' : 'Copy',
                   style: IconButton.styleFrom(

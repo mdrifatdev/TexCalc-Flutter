@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/providers.dart';
@@ -51,12 +50,8 @@ class TexCalcApp extends ConsumerWidget {
       title: 'TexCalc',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
-      theme: buildTheme(Brightness.light).copyWith(
-        textTheme: GoogleFonts.soraTextTheme(buildTheme(Brightness.light).textTheme),
-      ),
-      darkTheme: buildTheme(Brightness.dark).copyWith(
-        textTheme: GoogleFonts.soraTextTheme(buildTheme(Brightness.dark).textTheme),
-      ),
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
       locale: locale,
       supportedLocales: const [Locale('bn'), Locale('en')],
       localizationsDelegates: const [

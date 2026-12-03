@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/aql.dart';
 import '../core/calculators.dart';
 import '../core/formulas.dart';
 import '../core/localization.dart';
 import '../core/providers.dart';
+import '../core/share_text.dart';
 import '../widgets/widgets.dart';
 
 /// Generic calculator page: renders any [CalcDef] — inputs, formula,
@@ -66,6 +68,30 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
           ),
           prefs,
         );
+  }
+
+  /// Opens the system share sheet with the current calculation:
+  /// calculator name, inputs, results, formula, and TexCalc as source.
+  /// Plain-text share — no extra Android manifest config is needed.
+  void _shareResults(CalcDef def, bool isBn) {
+    if (_results == null) return;
+    final text = buildShareText(
+      title: def.title(isBn),
+      inputs: [
+        for (final input in def.inputs)
+          (
+            input.label(isBn),
+            '${_controllerFor(input).text.trim()}${input.unit.isNotEmpty ? ' ${input.unit}' : ''}',
+          ),
+      ],
+      results: [
+        for (final r in _results!)
+          (r.label(isBn), '${r.value}${r.unit.isNotEmpty ? ' ${r.unit}' : ''}'),
+      ],
+      formula: def.formula(isBn),
+      isBn: isBn,
+    );
+    SharePlus.instance.share(ShareParams(text: text, subject: def.title(isBn)));
   }
 
   @override
@@ -167,6 +193,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
               isBn: isBn,
               onCopy: (_) => ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(tr('copied', isBn)))),
+              onShare: () => _shareResults(def, isBn),
             ),
         ],
       ),
@@ -365,6 +392,29 @@ class _AqlPageState extends ConsumerState<AqlPage> {
               isBn: isBn,
               onCopy: (_) => ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(tr('copied', isBn)))),
+              onShare: () {
+                final r = _result!;
+                final text = buildShareText(
+                  title: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
+                  inputs: [
+                    (tr('lotSize', isBn), _lot.text.trim()),
+                    (tr('aqlLevel', isBn), _aql),
+                    (tr('inspectionLevel', isBn), _level),
+                    (tr('defectsFound', isBn), _defects.text.trim()),
+                  ],
+                  results: [
+                    (tr('sampleSize', isBn), '${r.sample}'),
+                    ('Accept (Ac)', '${r.accept}'),
+                    ('Reject (Re)', '${r.reject}'),
+                    (tr('verdict', isBn),
+                        found <= r.accept ? tr('pass', isBn) : tr('fail', isBn)),
+                  ],
+                  formula: 'ISO 2859-1 — General Inspection Level II (G2) default',
+                  isBn: isBn,
+                );
+                SharePlus.instance.share(ShareParams(
+                    text: text, subject: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling'));
+              },
               results: [
                 rt(tr('lotRange', isBn), tr('lotRange', isBn), _result!.range),
                 CalcResult(labelBn: 'স্যাম্পল সাইজ', labelEn: 'Sample Size', value: '${_result!.sample}'),
@@ -466,6 +516,22 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
               isBn: isBn,
               onCopy: (_) => ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(tr('copied', isBn)))),
+              onShare: () {
+                final text = buildShareText(
+                  title: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter',
+                  inputs: [
+                    (tr('fromValue', isBn), '${_value.text.trim()} ${_dir.split('→').first}'),
+                  ],
+                  results: [
+                    (isBn ? 'ফলাফল' : 'Result',
+                        '${out.toStringAsFixed(2)} ${_dir.split('→').last}'),
+                  ],
+                  formula: _dir,
+                  isBn: isBn,
+                );
+                SharePlus.instance.share(ShareParams(
+                    text: text, subject: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter'));
+              },
               results: [CalcResult(labelBn: 'ফলাফল', labelEn: 'Result', value: out.toStringAsFixed(2))],
             ),
         ],

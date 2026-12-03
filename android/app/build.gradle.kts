@@ -40,6 +40,13 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Size: ship arm64-v8a only. The default fat APK bundles 3 ABIs
+        // (arm64, armeabi-v7a, x86_64) and was ~50 MB; arm64 alone is ~18 MB
+        // and runs on nearly all modern Android phones.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     signingConfigs {

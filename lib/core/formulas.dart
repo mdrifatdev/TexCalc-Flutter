@@ -1,13 +1,16 @@
-// TexCalc — formula library, ported 1:1 from the React app
-// (mdrifatdev/TexCalc src/utils/formulas.js, commit 759796a).
-// Every function below matches the original JS exactly, including
-// constants (590.5, 5315, 1.693, 25.6, 840, 453.592, 1693517).
+// TexCalc — formula library, ported from the React app
+// (mdrifatdev/TexCalc src/utils/formulas.js) and corrected where the
+// standard textile formulas differ — each fix is noted above the function.
+// Reference constants: 590.5 (Ne->Tex), 5315 (Ne->Denier), 1.693 (Ne->Nm),
+// 23.25 (woven GSM base), 840 (yards per hank), 453.592 (grams per lb),
+// 39.37 (inches per metre), 1550 (in^2 per m^2), 33.906 (GSM per oz/yd^2).
 
 import 'dart:math' as math;
 
 // ─── Spinning ───────────────────────────────────────────────────────────────
 class SpinningFormulas {
-  // Count conversions (bidirectional)
+  // Count conversions (bidirectional) — all verified against the
+  // definitions: Tex = 590.5/Ne, Denier = 5315/Ne, Nm = 1.693*Ne.
   static double neToTex(double ne) => 590.5 / ne;
   static double neToDenier(double ne) => 5315 / ne;
   static double neToNm(double ne) => ne * 1.693;
@@ -43,19 +46,45 @@ class SpinningFormulas {
   static double twistFactor(double tpi, double ne) => tpi / math.sqrt(ne);
 
   // Strength
-  static double yarnRkm(double strength, double count) => strength / count;
+  // RKM (breaking length in km) = single-yarn breaking load (g) / tex.
+  // Lea strength breaks a 120-yarn lea, so one yarn carries
+  // strength*453.592/120 g, and tex = 590.5/Ne.
+  // FIX: the old code used strength/count (120 lb, 30Ne -> 4.0);
+  // the correct value is ~23.1 km.
+  static double yarnRkm(double leaStrengthLb, double count) =>
+      (leaStrengthLb * 453.592 / 120) / (590.5 / count);
   static double csp(double count, double strength) => count * strength;
 
-  // Production
-  static double productionSpindle(double hank, double speed, double efficiency) =>
-      (hank * speed * (efficiency / 100)) / 840;
-  static double hankToKg(double hanks, double count) => (hanks * 840) / (count * 1000);
+  // Ring-frame production per spindle.
+  // Delivery (m/min) = RPM / (TPI x 39.37); kg = delivery x 60 x hours
+  // x efficiency x tex / 1e6; one hank of Ne yarn weighs 0.453592/Ne kg.
+  static ({double kgShift, double hanksShift}) ringFrameProduction(
+      double rpm, double tf, double ne, double effPct, double hours) {
+    final tpiValue = tf * math.sqrt(ne);
+    final deliveryMmin = rpm / (tpiValue * 39.37);
+    final kgShift = deliveryMmin * 60 * hours * (effPct / 100) * (590.5 / ne) / 1e6;
+    final hanksShift = kgShift * ne / 0.453592;
+    return (kgShift: kgShift, hanksShift: hanksShift);
+  }
+
+  // Mass of N hanks: one hank = 840 yd = 1/Ne lb = 0.453592/Ne kg.
+  // FIX: the old code divided by 1000 instead of converting lb to kg
+  // (10 hanks of 30Ne -> 0.28 kg; correct is 0.151 kg).
+  static double hankToKg(double hanks, double count) => (hanks * 453.592) / (count * 1000);
   static double bobbinWeightG(double lengthYards, double count) =>
       (lengthYards / (840 * count)) * 453.592;
 
   // Draft & roving
   static double draft(double feed, double delivery) => delivery / feed;
-  static double rovingHank(double weightG, double lengthYards) => (weightG * lengthYards) / 1000;
+  // Roving hank = length (yd) / (840 x weight in lb).
+  // FIX: the old code multiplied weight x length / 1000, which is
+  // dimensionally wrong (500 g, 1000 yd -> 1.08 hank, not 500).
+  static double rovingHank(double weightG, double lengthYards) =>
+      (lengthYards * 453.592) / (840 * weightG);
+
+  // Yarn diameter, cotton (Peirce): d (mm) = 0.907 / sqrt(Ne).
+  static double yarnDiameterMm(double ne) => 0.907 / math.sqrt(ne);
+  static double neFromDiameterMm(double diameterMm) => math.pow(0.907 / diameterMm, 2).toDouble();
 
   // Quality
   static double blendRatioPct(double fiberA, double total) => (fiberA / total) * 100;
@@ -65,8 +94,13 @@ class SpinningFormulas {
 
 // ─── Weaving ────────────────────────────────────────────────────────────────
 class WeavingFormulas {
+  // Woven GSM, exact form: warp+weft yarn per m^2 is
+  // (EPI/Ne + PPI/Ne) x 23.25 g, times the crimp factor.
+  // FIX: the old 25.6 constant already embeds ~10% crimp, so
+  // multiplying by the crimp factor again overstated GSM by ~10%
+  // (161.3 instead of 146.5 for the defaults).
   static double gsm(double epi, double warpNe, double ppi, double weftNe, double crimp) =>
-      (epi / warpNe + ppi / weftNe) * 25.6 * crimp;
+      (epi / warpNe + ppi / weftNe) * 23.25 * crimp;
   static double reedCount(double epi, double epd) => epi / epd;
   static double coverFactor(double epi, double warpNe, double ppi, double weftNe) =>
       epi / math.sqrt(warpNe) + ppi / math.sqrt(weftNe);
@@ -75,31 +109,59 @@ class WeavingFormulas {
   static double warpLengthYards(double pieceLength, double allowance, double qty) =>
       (pieceLength + allowance) * qty;
 
+  // Warp/weft weight: ends x length (yd) / (840 x Ne) lb, x 0.4536 -> kg.
+  // FIX: the old code divided by 0.9144 (the yard->metre factor),
+  // giving 2.41x too much (26.0 kg instead of 10.8 kg for the defaults).
   static double warpWeightKg(double epi, double width, double length, double count) =>
-      (epi * width * length) / (count * 840 * 0.9144);
+      (epi * width * length * 0.4536) / (count * 840);
   static double weftWeightKg(double ppi, double width, double length, double count) =>
-      (ppi * width * length) / (count * 840 * 0.9144);
+      (ppi * width * length * 0.4536) / (count * 840);
   static double epiFromReed(double reed, double endsPerDent) => reed * endsPerDent;
+  static double reedWidth(double clothWidth, double crimpPct) =>
+      clothWidth * (1 + crimpPct / 100);
 
   static double crimpPct(double yarnLen, double fabricLen) => ((yarnLen - fabricLen) / fabricLen) * 100;
   static double fabricShrinkage(double before, double after) => ((before - after) / before) * 100;
 
   static double loomEfficiency(double actual, double target) => (actual / target) * 100;
+  // Production: picks/day / PPI = inches of cloth; x 0.0254 -> metres.
+  // FIX: the old code multiplied by 0.9144, giving 36x too much
+  // (~2960 m/day instead of ~82 m/day for the defaults).
   static double productionMeterDay(double ppm, double hours, double efficiency, double ppi) =>
-      (ppm * 60 * hours * (efficiency / 100) / ppi) * 0.9144;
+      (ppm * 60 * hours * (efficiency / 100) / ppi) * 0.0254;
   static double warpBeamCount(double totalEnds, double creelCapacity) =>
       (totalEnds / creelCapacity).ceilToDouble();
   static double picksPerMinute(double rpmSpeed, double efficiency) => rpmSpeed * (efficiency / 100);
+
+  // Fabric weight conversions and roll length.
+  static double ozPerSqYard(double gsm) => gsm / 33.906;
+  static double gsmFromOz(double oz) => oz * 33.906;
+  static double rollLengthM(double weightKg, double gsm, double widthM) =>
+      weightKg * 1000 / (gsm * widthM);
 }
 
 // ─── Knitting ───────────────────────────────────────────────────────────────
 class KnittingFormulas {
-  static double gsm(double wpi, double cpi, double sl, double tex) => (wpi * cpi * sl * tex) / 100;
-  static double stitchLength(double wpi, double cpi) => 1 / (wpi * cpi);
-  static double loopDensity(double wpi, double cpi) => wpi * cpi;
+  // GSM from construction: loops/m^2 = WPI x CPI x 1550 (in^2 per m^2),
+  // yarn per m^2 = loops x stitch length, mass = length x tex / 1000.
+  // WPI/CPI are per INCH and stitch length is entered in cm here.
+  // FIX: the old code divided by 100 (34.5 for the defaults);
+  // the correct value is 53.5.
+  static double gsm(double wpi, double cpi, double slCm, double tex) =>
+      (wpi * cpi * (slCm * 10) * tex * 1550) / 1000000;
+  // Yarn used per square metre, in metres.
+  static double yarnPerSqM(double wpi, double cpi, double slCm) =>
+      wpi * cpi * 1550 * (slCm * 10) / 1000;
+  // Loop density in loops per cm^2 (old code returned loops per in^2).
+  static double loopDensity(double wpi, double cpi) => (wpi * cpi) / 6.4516;
   static double yarnConsumptionKg(double fabricKg, double wastePct) => fabricKg * (1 + wastePct / 100);
-  static double productionKgShift(double rpm, double feeders, double sl, double tex, double hours) =>
-      (rpm * feeders * sl * tex * 60 * hours) / 1e9;
+  // Production per shift: loops = RPM x 60 x hours x feeders x needles;
+  // mass = loops x stitch length x tex.
+  // FIX: the old code omitted the needle count entirely and gave
+  // 0.007 kg/shift; the correct value is ~140 kg/shift.
+  static double productionKgShift(double rpm, double feeders, double needles,
+          double slCm, double tex, double hours, double effPct) =>
+      (rpm * 60 * hours * feeders * needles * slCm * tex * (effPct / 100)) / 1e8;
 
   static ({int needles, double kgHr, double kgShift}) singleJerseyProduction(
     double diameter, double gauge, double rpm, double stitchLengthMm,
@@ -113,12 +175,30 @@ class KnittingFormulas {
 
   static double shrinkageAllowance(double finalWidth, double shrinkagePct) =>
       finalWidth / (1 - shrinkagePct / 100);
-  static double fabricWidthCylinder(double diameter, double gaugeAdj) => math.pi * diameter * gaugeAdj;
-  static double tightnessFactor(double tex, double sl) => math.sqrt(tex) / sl;
-  static double yarnTexFromGsm(double gsm, double wpi, double cpi, double sl) =>
-      (gsm * 100) / (wpi * cpi * sl);
-  static double yarnNeFromGsm(double gsm, double wpi, double cpi, double sl) =>
-      590.5 / ((gsm * 100) / (wpi * cpi * sl));
+  // Tightness factor K = sqrt(tex) / loop length in mm.
+  // FIX: the old code divided by the cm value, giving 16 instead of ~1.6.
+  static double tightnessFactor(double tex, double slCm) => math.sqrt(tex) / (slCm * 10);
+  // Inverse of gsm() above: Tex = GSM x 64.516 / (WPI x CPI x SL).
+  static double yarnTexFromGsm(double gsm, double wpi, double cpi, double slCm) =>
+      (gsm * 1000000) / (wpi * cpi * (slCm * 10) * 1550);
+  static double yarnNeFromGsm(double gsm, double wpi, double cpi, double slCm) =>
+      590.5 / yarnTexFromGsm(gsm, wpi, cpi, slCm);
+
+  // Circular-knitting machine production (standard formulae):
+  // yards/hour = RPM x feeders x 60 / (CPI x 36);
+  // lb/hour = RPM x feeders x needles x stitch length (in) x 60
+  //   / (36 x 840 x Ne); fabric width = needles / WPI.
+  static double yardsPerHour(double rpm, double feeders, double cpi) =>
+      rpm * feeders * 60 / (cpi * 36);
+  static double poundsPerHour(double rpm, double feeders, double needles,
+          double slInch, double ne) =>
+      rpm * feeders * needles * slInch * 60 / (36 * 840 * ne);
+  static double fabricWidthInch(double needles, double wpi) => needles / wpi;
+  // Stitch length from a measured course length (and back).
+  static double stitchLengthMmFromCourse(double courseLengthM, double needles) =>
+      courseLengthM * 1000 / needles;
+  static double courseLengthM(double stitchLengthMm, double needles) =>
+      stitchLengthMm * needles / 1000;
 }
 
 // ─── Dyeing ─────────────────────────────────────────────────────────────────
@@ -132,9 +212,15 @@ class DyeingFormulas {
   static double chemConc(double chemG, double waterL) => chemG / waterL;
   static double dosageMl(double density, double owfPct, double fabricKg) =>
       (fabricKg * owfPct * 1000) / (density * 100);
-  static double chemDosing(double pct, double fabricKg, double lr) => (pct * fabricKg * lr) / 100;
+  // Chemical dose from OWF%: mass (g) = fabric (kg) x 1000 x OWF% / 100.
+  // FIX: the old code multiplied by the liquor ratio and divided by 100,
+  // giving 20 g instead of 2000 g for 2% on 100 kg.
+  static double chemDosing(double owfPct, double fabricKg) => owfPct * fabricKg * 10;
   static double saltConcentration(double saltG, double waterL) => saltG / waterL;
-  static double saltDosage(double fabricKg, double shadePct) => fabricKg *
+  // Salt is dosed in grams per litre of bath; the shade table is g/L.
+  // FIX: the old code multiplied by fabric kg and ignored the bath
+  // volume, so at LR 1:10 it gave 10x too little (8000 g not 80000 g).
+  static double saltDosage(double waterL, double shadePct) => waterL *
       (shadePct < 0.5 ? 40 : shadePct < 1 ? 60 : shadePct < 2 ? 80 : shadePct < 3 ? 100 : 120);
   static double auxiliaryKg(double owfPct, double fabricKg) => fabricKg * owfPct / 100;
 
@@ -154,8 +240,14 @@ class DyeingFormulas {
 
 // ─── Garments ───────────────────────────────────────────────────────────────
 class GarmentsFormulas {
-  static double lineEfficiency(double smv, double workers, double minutes, double target) =>
-      (smv / (workers * minutes * (target / 100))) * 100;
+  // Line efficiency = (pieces produced x SMV) / (workers x minutes) x 100.
+  // FIX: the old code divided SMV by workers x minutes x target%,
+  // giving 0.12% instead of 75% for the defaults.
+  static double lineEfficiency(double smv, double workers, double minutes, double actualOutput) =>
+      (actualOutput * smv) / (workers * minutes) * 100;
+  // Pieces needed to hit a target efficiency.
+  static double targetOutput(double workers, double minutes, double targetPct, double smv) =>
+      workers * minutes * (targetPct / 100) / smv;
   static double fabricConsumption(double length, double width, double allowL, double allowW, double gsm) =>
       ((length + allowL) * (width + allowW) * gsm) / 10000000;
   static double piecesPerHour(double smv) => 60 / smv;
@@ -170,8 +262,6 @@ class GarmentsFormulas {
       (fabric + labour + overhead) * (1 + profitPct / 100);
   static double netProfit(double salePrice, double costPrice) => ((salePrice - costPrice) / salePrice) * 100;
   static double labourCostPerPiece(double dailyWage, double dailyTargetVal) => dailyWage / dailyTargetVal;
-  static double fabricReqYards(double qty, double gsm, double widthIn) =>
-      (qty * gsm * (widthIn * 0.0254)) / 1000;
 
   static double attendancePct(double present, double total) => (present / total) * 100;
   static double minutesProduced(double pieces, double smv) => pieces * smv;
@@ -186,15 +276,21 @@ class TtqcFormulas {
   static double defectRate(double defective, double total) => (defective / total) * 100;
   static double dhu(double totalDefects, double totalInspected) => (totalDefects / totalInspected) * 100;
   static double passRate(double pass, double total) => (pass / total) * 100;
+  // Weighted DHU uses the common 3 / 1.5 / 1 weights for critical /
+  // major / minor defects.
   static double weightedDhu(double critical, double major, double minor, double total) =>
       ((critical * 3 + major * 1.5 + minor * 1) / total) * 100;
   static double auditScore(double found, double possible) => (1 - found / possible) * 100;
   static double dpmo(double defects, double sample) => (defects / sample) * 1e6;
+  // Simplified first-pass yield (one defect opportunity per unit).
   static double firstPassYield(double dpmoVal) => (1 - dpmoVal / 1e6) * 100;
+  // Cpk = sigma level / 3 for a centred process.
   static double cpk(double sigmaLevel) => sigmaLevel / 3;
   static double fabric4point(double penaltyPoints, double totalYards) => (penaltyPoints / totalYards) * 100;
+  // Points per 100 m^2: area = length (yd -> m) x width (in -> m).
+  // FIX: the old code used 1000/0.00254, about 91x too much.
   static double fabric4pointPer100m(double pts, double linearYards, double widthIn) =>
-      (pts * 1000) / (linearYards * widthIn * 0.00254);
+      (pts * 100) / (linearYards * 0.9144 * widthIn * 0.0254);
   static String gradeFromPoints(double points) =>
       points <= 20 ? 'A (Pass)' : points <= 40 ? 'B (Accept)' : 'C (Reject)';
   static String fabricGradeByGsm(double gsm) => gsm < 150 ? 'Light' : gsm < 250 ? 'Medium' : 'Heavy';

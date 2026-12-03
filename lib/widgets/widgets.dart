@@ -20,6 +20,16 @@ IconData categoryIcon(String id) {
       return Icons.verified;
     case 'converter':
       return Icons.swap_horiz;
+    case 'finishing':
+      return Icons.local_laundry_service;
+    case 'printing':
+      return Icons.print;
+    case 'spinning-prep':
+      return Icons.layers;
+    case 'weaving-prep':
+      return Icons.view_module;
+    case 'ie':
+      return Icons.engineering;
     default:
       return Icons.calculate;
   }
@@ -43,6 +53,16 @@ Color categoryColor(String id) {
       return const Color(0xFF34D399);
     case 'converter':
       return const Color(0xFFFB923C);
+    case 'finishing':
+      return const Color(0xFFFB7185);
+    case 'printing':
+      return const Color(0xFFEF4444);
+    case 'spinning-prep':
+      return const Color(0xFF84CC16);
+    case 'weaving-prep':
+      return const Color(0xFF6366F1);
+    case 'ie':
+      return const Color(0xFF22D3EE);
     default:
       return texAccent;
   }

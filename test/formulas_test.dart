@@ -208,8 +208,8 @@ void main() {
         expect(c.formulaEn, isNotEmpty);
       }
     });
-    test('33 calculators with unique ids', () {
-      expect(allCalculators.length, 33);
+    test('51 calculators with unique ids', () {
+      expect(allCalculators.length, 51);
       final ids = allCalculators.map((c) => c.id).toSet();
       expect(ids.length, allCalculators.length);
     });

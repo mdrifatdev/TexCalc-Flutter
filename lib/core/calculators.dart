@@ -55,7 +55,7 @@ class CalcDef {
     this.special = '',
   });
   final String id;
-  final String category; // spinning | weaving | knitting | dyeing | garments | ttqc | converter
+  final String category; // spinning | weaving | knitting | dyeing | garments | ttqc | converter | finishing | printing | spinning-prep | weaving-prep | ie
   final String titleBn;
   final String titleEn;
   final String formulaBn;
@@ -748,6 +748,408 @@ final List<CalcDef> allCalculators = [
     inputs: [], special: 'unit',
     compute: _noop,
   ),
+
+  // ── Finishing ────────────────────────────────────────────────────────────
+  CalcDef(
+    id: 'fi-shrinkage', category: 'finishing',
+    titleBn: 'শ্রিংকেজ (%)', titleEn: 'Shrinkage %',
+    formulaBn: 'শ্রিংকেজ% = (আগের মাপ − পরের মাপ) / আগের মাপ × 100  •  এরিয়া% = (1 − পরের এরিয়া / আগের এরিয়া) × 100',
+    formulaEn: 'Shrinkage% = (Before − After) / Before × 100  •  Area% = (1 − After Area / Before Area) × 100',
+    inputs: const [
+      CalcInput(key: 'lenBefore', labelBn: 'আগের দৈর্ঘ্য (cm)', labelEn: 'Length Before (cm)', defaultValue: 100),
+      CalcInput(key: 'lenAfter', labelBn: 'পরের দৈর্ঘ্য (cm)', labelEn: 'Length After (cm)', defaultValue: 97),
+      CalcInput(key: 'widBefore', labelBn: 'আগের প্রস্থ (cm)', labelEn: 'Width Before (cm)', defaultValue: 150),
+      CalcInput(key: 'widAfter', labelBn: 'পরের প্রস্থ (cm)', labelEn: 'Width After (cm)', defaultValue: 147),
+    ],
+    compute: (v, _) => [
+      r('দৈর্ঘ্য শ্রিংকেজ (%)', 'Length Shrinkage (%)',
+          FinishingFormulas.shrinkagePct(v['lenBefore']!, v['lenAfter']!), '%'),
+      r('প্রস্থ শ্রিংকেজ (%)', 'Width Shrinkage (%)',
+          FinishingFormulas.shrinkagePct(v['widBefore']!, v['widAfter']!), '%'),
+      r('এরিয়া শ্রিংকেজ (%)', 'Area Shrinkage (%)',
+          FinishingFormulas.areaShrinkagePct(v['lenBefore']!, v['lenAfter']!, v['widBefore']!, v['widAfter']!), '%'),
+    ],
+  ),
+  CalcDef(
+    id: 'fi-stenter', category: 'finishing',
+    titleBn: 'স্টেনটার প্রডাকশন', titleEn: 'Stenter Production',
+    formulaBn: 'm/hr = Speed (m/min) × 60 × Eff%  •  kg/hr = m/hr × Width (m) × GSM / 1000',
+    formulaEn: 'm/hr = Speed (m/min) × 60 × Eff%  •  kg/hr = m/hr × Width (m) × GSM / 1000',
+    inputs: const [
+      CalcInput(key: 'speed', labelBn: 'মেশিন স্পিড (মিটার/মিনিট)', labelEn: 'Machine Speed (m/min)', defaultValue: 40),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 80),
+      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ (মিটার)', labelEn: 'Fabric Width (m)', defaultValue: 1.6),
+      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', defaultValue: 180),
+      CalcInput(key: 'hours', labelBn: 'ঘণ্টা/শিফট', labelEn: 'Hours/shift', defaultValue: 8),
+    ],
+    compute: (v, _) {
+      final mHr = FinishingFormulas.stenterMetersPerHour(v['speed']!, v['eff']!);
+      return [
+        r('প্রডাকশন (মিটার/ঘণ্টা)', 'Production (m/hr)', mHr, 'm'),
+        r('প্রডাকশন (কেজি/ঘণ্টা)', 'Production (kg/hr)',
+            FinishingFormulas.stenterKgPerHour(mHr, v['width']!, v['gsm']!), 'kg'),
+        r('প্রডাকশন (মিটার/শিফট)', 'Production (m/shift)', mHr * v['hours']!, 'm', 0),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'fi-gsm-after', category: 'finishing',
+    titleBn: 'ফিনিশিংয়ের পর GSM', titleEn: 'GSM After Finishing',
+    formulaBn: 'GSM After = GSM Before × (1 + Wt%) / ((1 − L%) × (1 − W%))',
+    formulaEn: 'GSM After = GSM Before × (1 + Wt%) / ((1 − L%) × (1 − W%))',
+    inputs: const [
+      CalcInput(key: 'gsmBefore', labelBn: 'আগের GSM', labelEn: 'GSM Before', defaultValue: 150),
+      CalcInput(key: 'lenShrink', labelBn: 'দৈর্ঘ্য শ্রিংকেজ (%)', labelEn: 'Length Shrinkage (%)', defaultValue: 3),
+      CalcInput(key: 'widShrink', labelBn: 'প্রস্থ শ্রিংকেজ (%)', labelEn: 'Width Shrinkage (%)', defaultValue: 2),
+      CalcInput(key: 'weightChange', labelBn: 'ওজন পরিবর্তন (%)', labelEn: 'Weight Change (%)', defaultValue: 5),
+    ],
+    compute: (v, _) {
+      final after = FinishingFormulas.gsmAfterFinishing(
+          v['gsmBefore']!, v['lenShrink']!, v['widShrink']!, v['weightChange']!);
+      return [
+        r('ফিনিশিংয়ের পর GSM', 'GSM After Finishing', after, 'g/m²'),
+        r('GSM পরিবর্তন (%)', 'GSM Change (%)',
+            FinishingFormulas.gsmChangePct(v['gsmBefore']!, after), '%'),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'fi-pickup', category: 'finishing',
+    titleBn: 'প্যাড পিক-আপ ও কেমিক্যাল', titleEn: 'Pad Pick-up & Chemical',
+    formulaBn: 'Pick-up% = (Wet − Dry) / Dry × 100  •  Chemical (g/kg) = Pick-up% × Conc (g/L) / 100',
+    formulaEn: 'Pick-up% = (Wet − Dry) / Dry × 100  •  Chemical (g/kg) = Pick-up% × Conc (g/L) / 100',
+    inputs: const [
+      CalcInput(key: 'dryKg', labelBn: 'শুকনো ওজন (কেজি)', labelEn: 'Dry Weight (kg)', defaultValue: 100),
+      CalcInput(key: 'wetKg', labelBn: 'ভেজা ওজন (কেজি)', labelEn: 'Wet Weight (kg)', defaultValue: 170),
+      CalcInput(key: 'conc', labelBn: 'কনসেন্ট্রেশন (g/L)', labelEn: 'Concentration (g/L)', defaultValue: 50),
+      CalcInput(key: 'fabricKg', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
+    ],
+    compute: (v, _) {
+      final pickup = FinishingFormulas.pickupPct(v['dryKg']!, v['wetKg']!);
+      final perKg = FinishingFormulas.chemicalPerKgFabric(pickup, v['conc']!);
+      return [
+        r('পিক-আপ (%)', 'Pick-up (%)', pickup, '%'),
+        r('কেমিক্যাল (গ্রাম/কেজি কাপড়)', 'Chemical (g/kg fabric)', perKg, 'g/kg'),
+        r('মোট কেমিক্যাল (কেজি)', 'Total Chemical (kg)',
+            FinishingFormulas.totalChemicalKg(perKg, v['fabricKg']!), 'kg'),
+      ];
+    },
+  ),
+
+  // ── Printing ─────────────────────────────────────────────────────────────
+  CalcDef(
+    id: 'pr-paste', category: 'printing',
+    titleBn: 'পেস্ট কনসাম্পশন', titleEn: 'Paste Consumption',
+    formulaBn: 'Printed Area = Area × Coverage%  •  Paste (kg) = Area (m²) × Paste (g/m²) / 1000',
+    formulaEn: 'Printed Area = Area × Coverage%  •  Paste (kg) = Area (m²) × Paste (g/m²) / 1000',
+    inputs: const [
+      CalcInput(key: 'area', labelBn: 'মোট এরিয়া (m²)', labelEn: 'Total Area (m²)', defaultValue: 1000),
+      CalcInput(key: 'coverage', labelBn: 'প্রিন্ট কভারেজ (%)', labelEn: 'Print Coverage (%)', defaultValue: 60),
+      CalcInput(key: 'paste', labelBn: 'পেস্ট (g/m²)', labelEn: 'Paste (g/m²)', defaultValue: 120),
+      CalcInput(key: 'pieces', labelBn: 'পিস সংখ্যা', labelEn: 'Pieces', defaultValue: 2000),
+    ],
+    compute: (v, _) {
+      final printed = PrintingFormulas.printedAreaM2(v['area']!, v['coverage']!);
+      final total = PrintingFormulas.pasteTotalKg(printed, v['paste']!);
+      return [
+        r('প্রিন্টেড এরিয়া (m²)', 'Printed Area (m²)', printed, 'm²'),
+        r('মোট পেস্ট (কেজি)', 'Total Paste (kg)', total, 'kg'),
+        r('পেস্ট/পিস (গ্রাম)', 'Paste per Piece (g)',
+            PrintingFormulas.pastePerPieceG(total, v['pieces']!), 'g'),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'pr-repeat', category: 'printing',
+    titleBn: 'স্ক্রিন রিপিট', titleEn: 'Screen Repeat',
+    formulaBn: 'Repeat (mm) = π × Diameter (mm)  •  Repeats/m = 1000 / Repeat (mm)',
+    formulaEn: 'Repeat (mm) = π × Diameter (mm)  •  Repeats/m = 1000 / Repeat (mm)',
+    inputs: const [
+      CalcInput(key: 'dia', labelBn: 'স্ক্রিন ডায়ামিটার (mm)', labelEn: 'Screen Diameter (mm)', defaultValue: 203.6),
+    ],
+    compute: (v, _) {
+      final repeat = PrintingFormulas.repeatLengthMm(v['dia']!);
+      return [
+        r('রিপিট লেংথ (mm)', 'Repeat Length (mm)', repeat, 'mm'),
+        r('রিপিট লেংথ (cm)', 'Repeat Length (cm)', repeat / 10, 'cm'),
+        r('রিপিট/মিটার', 'Repeats per Metre', PrintingFormulas.repeatsPerMetre(repeat)),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'pr-production', category: 'printing',
+    titleBn: 'প্রিন্ট প্রডাকশন', titleEn: 'Print Production',
+    formulaBn: 'm/hr = Speed (m/min) × 60 × Eff%  •  Pcs/hr = m/hr / Piece Length',
+    formulaEn: 'm/hr = Speed (m/min) × 60 × Eff%  •  Pcs/hr = m/hr / Piece Length',
+    inputs: const [
+      CalcInput(key: 'speed', labelBn: 'মেশিন স্পিড (মিটার/মিনিট)', labelEn: 'Machine Speed (m/min)', defaultValue: 40),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 75),
+      CalcInput(key: 'width', labelBn: 'প্রস্থ (মিটার)', labelEn: 'Width (m)', defaultValue: 1.5),
+      CalcInput(key: 'paste', labelBn: 'পেস্ট (g/m²)', labelEn: 'Paste (g/m²)', defaultValue: 120),
+      CalcInput(key: 'pieceLen', labelBn: 'পিস লেংথ (মিটার)', labelEn: 'Piece Length (m)', defaultValue: 2.5),
+    ],
+    compute: (v, _) {
+      final mHr = PrintingFormulas.printMetersPerHour(v['speed']!, v['eff']!);
+      return [
+        r('প্রডাকশন (মিটার/ঘণ্টা)', 'Production (m/hr)', mHr, 'm'),
+        r('প্রডাকশন (পিস/ঘণ্টা)', 'Production (pcs/hr)',
+            PrintingFormulas.printPiecesPerHour(mHr, v['pieceLen']!), 'pcs', 0),
+        r('পেস্ট (কেজি/ঘণ্টা)', 'Paste (kg/hr)',
+            PrintingFormulas.pastePerHourKg(mHr, v['width']!, v['paste']!), 'kg'),
+      ];
+    },
+  ),
+
+  // ── Spinning Prep ────────────────────────────────────────────────────────
+  CalcDef(
+    id: 'spp-blowroom', category: 'spinning-prep',
+    titleBn: 'ব্লোরুম প্রডাকশন', titleEn: 'Blowroom Production',
+    formulaBn: 'kg/hr = Speed (m/min) × 60 × Lap (g/m) / 1000 × Eff%',
+    formulaEn: 'kg/hr = Speed (m/min) × 60 × Lap (g/m) / 1000 × Eff%',
+    inputs: const [
+      CalcInput(key: 'speed', labelBn: 'ডেলিভারি স্পিড (মিটার/মিনিট)', labelEn: 'Delivery Speed (m/min)', defaultValue: 25),
+      CalcInput(key: 'lap', labelBn: 'ল্যাপ ওজন (g/m)', labelEn: 'Lap Weight (g/m)', defaultValue: 450),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 85),
+      CalcInput(key: 'hours', labelBn: 'ঘণ্টা/শিফট', labelEn: 'Hours/shift', defaultValue: 8),
+    ],
+    compute: (v, _) {
+      final kgHr = SpinningPrepFormulas.blowroomKgPerHour(v['speed']!, v['lap']!, v['eff']!);
+      return [
+        r('প্রডাকশন (কেজি/ঘণ্টা)', 'Production (kg/hr)', kgHr, 'kg'),
+        r('প্রডাকশন (কেজি/শিফট)', 'Production (kg/shift)',
+            SpinningPrepFormulas.kgPerShift(kgHr, v['hours']!), 'kg'),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'spp-carding', category: 'spinning-prep',
+    titleBn: 'কার্ডিং প্রডাকশন', titleEn: 'Carding Production',
+    formulaBn: 'kg/hr = Speed (m/min) × 60 × Sliver (g/m) / 1000 × Eff%  •  g/m = grains/yd × 0.0709',
+    formulaEn: 'kg/hr = Speed (m/min) × 60 × Sliver (g/m) / 1000 × Eff%  •  g/m = grains/yd × 0.0709',
+    inputs: const [
+      CalcInput(key: 'speed', labelBn: 'ডেলিভারি স্পিড (মিটার/মিনিট)', labelEn: 'Delivery Speed (m/min)', defaultValue: 150),
+      CalcInput(key: 'sliver', labelBn: 'স্লাইভার ওজন (grains/yd)', labelEn: 'Sliver Weight (grains/yd)', defaultValue: 70),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 85),
+      CalcInput(key: 'hours', labelBn: 'ঘণ্টা/শিফট', labelEn: 'Hours/shift', defaultValue: 8),
+    ],
+    compute: (v, _) {
+      final kgHr = SpinningPrepFormulas.cardingKgPerHour(v['speed']!, v['sliver']!, v['eff']!);
+      return [
+        r('স্লাইভার ওজন (g/m)', 'Sliver Weight (g/m)',
+            SpinningPrepFormulas.grainsYdToGM(v['sliver']!), 'g/m'),
+        r('প্রডাকশন (কেজি/ঘণ্টা)', 'Production (kg/hr)', kgHr, 'kg'),
+        r('প্রডাকশন (কেজি/শিফট)', 'Production (kg/shift)',
+            SpinningPrepFormulas.kgPerShift(kgHr, v['hours']!), 'kg'),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'spp-drawframe', category: 'spinning-prep',
+    titleBn: 'ড্র ফ্রেম ড্রাফট ও প্রডাকশন', titleEn: 'Draw Frame Draft & Production',
+    formulaBn: 'Draft = (Feed Slivers × Feed Sliver wt) / Delivery Sliver wt  •  kg/hr = Speed × 60 × Sliver (g/m) / 1000 × Eff%',
+    formulaEn: 'Draft = (Feed Slivers × Feed Sliver wt) / Delivery Sliver wt  •  kg/hr = Speed × 60 × Sliver (g/m) / 1000 × Eff%',
+    inputs: const [
+      CalcInput(key: 'feedSlivers', labelBn: 'ফিড স্লাইভার সংখ্যা', labelEn: 'Feed Slivers', defaultValue: 8),
+      CalcInput(key: 'feedSliver', labelBn: 'ফিড স্লাইভার (g/m)', labelEn: 'Feed Sliver (g/m)', defaultValue: 4.5),
+      CalcInput(key: 'deliverySliver', labelBn: 'ডেলিভারি স্লাইভার (g/m)', labelEn: 'Delivery Sliver (g/m)', defaultValue: 4.5),
+      CalcInput(key: 'speed', labelBn: 'ডেলিভারি স্পিড (মিটার/মিনিট)', labelEn: 'Delivery Speed (m/min)', defaultValue: 300),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 80),
+    ],
+    compute: (v, _) => [
+      r('ড্রাফট', 'Draft',
+          SpinningPrepFormulas.drawFrameDraft(v['feedSlivers']!, v['feedSliver']!, v['deliverySliver']!)),
+      r('ডেলিভারি স্লাইভার (grains/yd)', 'Delivery Sliver (grains/yd)',
+          SpinningPrepFormulas.gmToGrainsYd(v['deliverySliver']!)),
+      r('প্রডাকশন (কেজি/ঘণ্টা)', 'Production (kg/hr)',
+          SpinningPrepFormulas.drawFrameKgPerHour(v['speed']!, v['deliverySliver']!, v['eff']!), 'kg'),
+    ],
+  ),
+  CalcDef(
+    id: 'spp-comber', category: 'spinning-prep',
+    titleBn: 'কম্বার নয়েল ও প্রডাকশন', titleEn: 'Comber Noil & Production',
+    formulaBn: 'Fed (kg/hr) = Nips/min × Feed (mm) × Lap (g/m) × 60 / 10⁶  •  Net = Fed × (1 − Noil%) × Eff%',
+    formulaEn: 'Fed (kg/hr) = Nips/min × Feed (mm) × Lap (g/m) × 60 / 10⁶  •  Net = Fed × (1 − Noil%) × Eff%',
+    inputs: const [
+      CalcInput(key: 'nips', labelBn: 'নিপস/মিনিট', labelEn: 'Nips/min', defaultValue: 300),
+      CalcInput(key: 'feed', labelBn: 'ফিড/নিপ (mm)', labelEn: 'Feed per Nip (mm)', defaultValue: 6),
+      CalcInput(key: 'lap', labelBn: 'ল্যাপ ওজন (g/m)', labelEn: 'Lap Weight (g/m)', defaultValue: 70),
+      CalcInput(key: 'noil', labelBn: 'নয়েল (%)', labelEn: 'Noil (%)', defaultValue: 15),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 85),
+    ],
+    compute: (v, _) {
+      final fed = SpinningPrepFormulas.comberLapFedKgPerHour(v['nips']!, v['feed']!, v['lap']!);
+      return [
+        r('ল্যাপ ফিড (কেজি/ঘণ্টা)', 'Lap Fed (kg/hr)', fed, 'kg'),
+        r('নিট প্রডাকশন (কেজি/ঘণ্টা)', 'Net Production (kg/hr)',
+            SpinningPrepFormulas.comberNetKgPerHour(fed, v['noil']!, v['eff']!), 'kg'),
+        r('নয়েল (কেজি/ঘণ্টা)', 'Noil (kg/hr)',
+            SpinningPrepFormulas.comberNoilKgPerHour(fed, v['noil']!, v['eff']!), 'kg'),
+      ];
+    },
+  ),
+
+  // ── Weaving Prep ─────────────────────────────────────────────────────────
+  CalcDef(
+    id: 'wvp-warping', category: 'weaving-prep',
+    titleBn: 'ওয়ার্পিং প্রডাকশন', titleEn: 'Warping Production',
+    formulaBn: 'm/hr = Speed (m/min) × 60 × Eff%  •  kg/hr = m/hr × Ends × Tex / 10⁶',
+    formulaEn: 'm/hr = Speed (m/min) × 60 × Eff%  •  kg/hr = m/hr × Ends × Tex / 10⁶',
+    inputs: const [
+      CalcInput(key: 'speed', labelBn: 'ওয়ার্পিং স্পিড (মিটার/মিনিট)', labelEn: 'Warping Speed (m/min)', defaultValue: 600),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 70),
+      CalcInput(key: 'ends', labelBn: 'মোট এন্ড', labelEn: 'Total Ends', defaultValue: 5000),
+      CalcInput(key: 'ne', labelBn: 'ওয়ার্প কাউন্ট (Ne)', labelEn: 'Warp Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'beamLen', labelBn: 'বিম লেংথ (মিটার)', labelEn: 'Beam Length (m)', defaultValue: 10000),
+    ],
+    compute: (v, _) {
+      final mHr = WeavingPrepFormulas.warpingMetersPerHour(v['speed']!, v['eff']!);
+      return [
+        r('প্রডাকশন (মিটার/ঘণ্টা)', 'Production (m/hr)', mHr, 'm', 0),
+        r('প্রডাকশন (কেজি/ঘণ্টা)', 'Production (kg/hr)',
+            WeavingPrepFormulas.warpingKgPerHour(mHr, v['ends']!, SpinningFormulas.neToTex(v['ne']!)), 'kg'),
+        r('বিম সময় (ঘণ্টা)', 'Beam Time (hours)',
+            WeavingPrepFormulas.warpingBeamHours(v['beamLen']!, mHr), 'hr'),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'wvp-sizing', category: 'weaving-prep',
+    titleBn: 'সাইজিং পিক-আপ ও ওজন', titleEn: 'Sizing Pick-up & Weight',
+    formulaBn: 'Add-on% = Pick-up% × Conc% / 100  •  Sized Wt = Unsized × (1 + Add-on%)',
+    formulaEn: 'Add-on% = Pick-up% × Conc% / 100  •  Sized Wt = Unsized × (1 + Add-on%)',
+    inputs: const [
+      CalcInput(key: 'unsized', labelBn: 'আনসাইজড ওয়ার্প (কেজি)', labelEn: 'Unsized Warp (kg)', defaultValue: 1000),
+      CalcInput(key: 'pickup', labelBn: 'ওয়েট পিক-আপ (%)', labelEn: 'Wet Pick-up (%)', defaultValue: 90),
+      CalcInput(key: 'conc', labelBn: 'বাথ কনসেন্ট্রেশন (%)', labelEn: 'Bath Concentration (%)', defaultValue: 11),
+    ],
+    compute: (v, _) {
+      final addon = WeavingPrepFormulas.sizeAddonPct(v['pickup']!, v['conc']!);
+      return [
+        r('সাইজ অ্যাড-অন (%)', 'Size Add-on (%)', addon, '%'),
+        r('সাইজড ওজন (কেজি)', 'Sized Weight (kg)',
+            WeavingPrepFormulas.sizedWeightKg(v['unsized']!, addon), 'kg'),
+        r('শুকনো সাইজ (কেজি)', 'Dry Size (kg)',
+            WeavingPrepFormulas.drySizeKg(v['unsized']!, addon), 'kg'),
+        r('সাইজ লিকার (কেজি)', 'Size Liquor (kg)',
+            WeavingPrepFormulas.sizeLiquorKg(v['unsized']!, v['pickup']!), 'kg'),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'wvp-winding', category: 'weaving-prep',
+    titleBn: 'ওয়াইন্ডিং প্রডাকশন', titleEn: 'Winding Production',
+    formulaBn: 'Speed (m/min) = π × Drum Dia (m) × RPM  •  kg/hr = Speed × 60 × Tex / 10⁶ × Eff%',
+    formulaEn: 'Speed (m/min) = π × Drum Dia (m) × RPM  •  kg/hr = Speed × 60 × Tex / 10⁶ × Eff%',
+    inputs: const [
+      CalcInput(key: 'drumDia', labelBn: 'ড্রাম ডায়ামিটার (মিটার)', labelEn: 'Drum Diameter (m)', defaultValue: 0.09),
+      CalcInput(key: 'rpm', labelBn: 'ড্রাম RPM', labelEn: 'Drum RPM', defaultValue: 1500),
+      CalcInput(key: 'ne', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 80),
+      CalcInput(key: 'drums', labelBn: 'ড্রাম সংখ্যা', labelEn: 'Drums', defaultValue: 60),
+    ],
+    compute: (v, _) {
+      final speed = WeavingPrepFormulas.windingSpeedMMin(v['drumDia']!, v['rpm']!);
+      final perDrum = WeavingPrepFormulas.windingKgPerHourDrum(
+          speed, SpinningFormulas.neToTex(v['ne']!), v['eff']!);
+      return [
+        r('ওয়াইন্ডিং স্পিড (মিটার/মিনিট)', 'Winding Speed (m/min)', speed, 'm/min'),
+        r('প্রতি ড্রাম (কেজি/ঘণ্টা)', 'Per Drum (kg/hr)', perDrum, 'kg'),
+        r('মোট প্রডাকশন (কেজি/ঘণ্টা)', 'Total Production (kg/hr)',
+            WeavingPrepFormulas.windingTotalKgPerHour(perDrum, v['drums']!), 'kg'),
+      ];
+    },
+  ),
+
+  // ── Industrial Engineering ───────────────────────────────────────────────
+  CalcDef(
+    id: 'ie-smv', category: 'ie',
+    titleBn: 'SMV ও SAM', titleEn: 'SMV & SAM',
+    formulaBn: 'Normal Time = Observed × Rating%  •  SMV = Normal Time × (1 + Allowances%)',
+    formulaEn: 'Normal Time = Observed × Rating%  •  SMV = Normal Time × (1 + Allowances%)',
+    inputs: const [
+      CalcInput(key: 'observed', labelBn: 'অবজার্ভড টাইম (মিনিট)', labelEn: 'Observed Time (min)', defaultValue: 10),
+      CalcInput(key: 'rating', labelBn: 'পারফরম্যান্স রেটিং (%)', labelEn: 'Performance Rating (%)', defaultValue: 110),
+      CalcInput(key: 'allowance', labelBn: 'অ্যালাউন্স (%)', labelEn: 'Allowances (%)', defaultValue: 15),
+    ],
+    compute: (v, _) {
+      final smv = IeFormulas.smvMin(v['observed']!, v['rating']!, v['allowance']!);
+      return [
+        r('নরমাল টাইম (মিনিট)', 'Normal Time (min)',
+            IeFormulas.normalTimeMin(v['observed']!, v['rating']!), 'min'),
+        r('SMV (মিনিট)', 'SMV (min)', smv, 'min'),
+        r('পিস/ঘণ্টা (প্রতি অপারেটর)', 'Pieces/hour (per operator)', IeFormulas.piecesPerHour(smv)),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'ie-line-balance', category: 'ie',
+    titleBn: 'লাইন ব্যালেন্সিং', titleEn: 'Line Balancing',
+    formulaBn: 'Takt (min) = Available Min / Target  •  Operators = SMV × Target / Available Min',
+    formulaEn: 'Takt (min) = Available Min / Target  •  Operators = SMV × Target / Available Min',
+    inputs: const [
+      CalcInput(key: 'target', labelBn: 'ডেইলি টার্গেট (পিস)', labelEn: 'Daily Target (pcs)', defaultValue: 1000),
+      CalcInput(key: 'availMin', labelBn: 'কাজের মিনিট/দিন', labelEn: 'Available Minutes/day', defaultValue: 480),
+      CalcInput(key: 'smv', labelBn: 'SMV (মিনিট)', labelEn: 'SMV (min)', defaultValue: 12),
+      CalcInput(key: 'actualOps', labelBn: 'বর্তমান অপারেটর', labelEn: 'Current Operators', defaultValue: 30),
+    ],
+    compute: (v, _) {
+      final req = IeFormulas.operatorsRequired(v['smv']!, v['target']!, v['availMin']!);
+      return [
+        r('ট্যাক্ট টাইম (মিনিট)', 'Takt Time (min)',
+            IeFormulas.taktTimeMin(v['availMin']!, v['target']!), 'min'),
+        r('অপারেটর লাগবে', 'Operators Required', req, '', 0),
+        r('ব্যালেন্স এফিশিয়েন্সি (%)', 'Balance Efficiency (%)',
+            IeFormulas.balanceEfficiencyPct(req, v['actualOps']!), '%'),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'ie-manpower', category: 'ie',
+    titleBn: 'ম্যানপাওয়ার', titleEn: 'Manpower Requirement',
+    formulaBn: 'Operators = (Target × SMV) / (Minutes × Eff%)  •  Capacity = Operators × Minutes × Eff% / SMV',
+    formulaEn: 'Operators = (Target × SMV) / (Minutes × Eff%)  •  Capacity = Operators × Minutes × Eff% / SMV',
+    inputs: const [
+      CalcInput(key: 'target', labelBn: 'ডেইলি টার্গেট (পিস)', labelEn: 'Daily Target (pcs)', defaultValue: 800),
+      CalcInput(key: 'smv', labelBn: 'SMV (মিনিট)', labelEn: 'SMV (min)', defaultValue: 12),
+      CalcInput(key: 'minutes', labelBn: 'কাজের মিনিট/দিন', labelEn: 'Working Minutes/day', defaultValue: 480),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 75),
+      CalcInput(key: 'availOps', labelBn: 'উপলব্ধ অপারেটর', labelEn: 'Available Operators', defaultValue: 30),
+    ],
+    compute: (v, _) {
+      final req = IeFormulas.manpowerRequired(v['target']!, v['smv']!, v['minutes']!, v['eff']!);
+      return [
+        r('অপারেটর লাগবে', 'Operators Required', req),
+        r('অপারেটর লাগবে (রাউন্ড আপ)', 'Operators Required (rounded up)', req.ceil().toDouble(), '', 0),
+        r('ক্যাপাসিটি (পিস/দিন)', 'Capacity (pcs/day)',
+            IeFormulas.lineCapacityPcs(v['availOps']!, v['minutes']!, v['eff']!, v['smv']!), 'pcs', 0),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'ie-oee', category: 'ie',
+    titleBn: 'OEE (%)', titleEn: 'OEE (%)',
+    formulaBn: 'Availability% = (Planned − Downtime) / Planned × 100  •  OEE = Avail × Perf × Quality / 10,000',
+    formulaEn: 'Availability% = (Planned − Downtime) / Planned × 100  •  OEE = Avail × Perf × Quality / 10,000',
+    inputs: const [
+      CalcInput(key: 'planned', labelBn: 'পরিকল্পিত সময় (মিনিট)', labelEn: 'Planned Time (min)', defaultValue: 480),
+      CalcInput(key: 'downtime', labelBn: 'ডাউনটাইম (মিনিট)', labelEn: 'Downtime (min)', defaultValue: 48),
+      CalcInput(key: 'idealCycle', labelBn: 'আইডিয়াল সাইকেল (মিনিট/পিস)', labelEn: 'Ideal Cycle Time (min/pc)', defaultValue: 0.48),
+      CalcInput(key: 'total', labelBn: 'মোট পিস', labelEn: 'Total Pieces', defaultValue: 765),
+      CalcInput(key: 'good', labelBn: 'ভালো পিস', labelEn: 'Good Pieces', defaultValue: 750),
+    ],
+    compute: (v, _) {
+      final avail = IeFormulas.oeeAvailabilityPct(v['planned']!, v['downtime']!);
+      final operating = v['planned']! - v['downtime']!;
+      final perf = IeFormulas.oeePerformancePct(v['idealCycle']!, v['total']!, operating);
+      final qual = IeFormulas.oeeQualityPct(v['good']!, v['total']!);
+      return [
+        r('অ্যাভেইলেবিলিটি (%)', 'Availability (%)', avail, '%'),
+        r('পারফরম্যান্স (%)', 'Performance (%)', perf, '%'),
+        r('কোয়ালিটি (%)', 'Quality (%)', qual, '%'),
+        r('OEE (%)', 'OEE (%)', IeFormulas.oeePct(avail, perf, qual), '%'),
+      ];
+    },
+  ),
 ];
 
 List<CalcResult> _noop(Map<String, double> _, Map<String, String> __) => const [];
@@ -787,6 +1189,21 @@ const List<CategoryDef> categories = [
   CategoryDef(id: 'converter', titleBn: 'কনভার্টার', titleEn: 'Converter',
       descBn: 'দৈর্ঘ্য, ওজন, সুতার কাউন্ট ও তাপমাত্রা রূপান্তরকারী',
       descEn: 'Length, weight, yarn count and temperature converters', icon: 'converter'),
+  CategoryDef(id: 'finishing', titleBn: 'ফিনিশিং', titleEn: 'Finishing',
+      descBn: 'শ্রিংকেজ, স্টেনটার, জিএসএম ও প্যাড পিক-আপ',
+      descEn: 'Shrinkage, stenter, GSM and pad pick-up', icon: 'finishing'),
+  CategoryDef(id: 'printing', titleBn: 'প্রিন্টিং', titleEn: 'Printing',
+      descBn: 'পেস্ট, স্ক্রিন রিপিট ও প্রিন্ট প্রডাকশন',
+      descEn: 'Paste, screen repeat and print production', icon: 'printing'),
+  CategoryDef(id: 'spinning-prep', titleBn: 'স্পিনিং প্রিপ', titleEn: 'Spinning Prep',
+      descBn: 'ব্লোরুম, কার্ডিং, ড্র ফ্রেম ও কম্বার',
+      descEn: 'Blowroom, carding, draw frame and comber', icon: 'spinning-prep'),
+  CategoryDef(id: 'weaving-prep', titleBn: 'উইভিং প্রিপ', titleEn: 'Weaving Prep',
+      descBn: 'ওয়ার্পিং, সাইজিং ও ওয়াইন্ডিং',
+      descEn: 'Warping, sizing and winding', icon: 'weaving-prep'),
+  CategoryDef(id: 'ie', titleBn: 'আই.ই.', titleEn: 'IE',
+      descBn: 'SMV, লাইন ব্যালেন্স, ম্যানপাওয়ার ও OEE',
+      descEn: 'SMV, line balance, manpower and OEE', icon: 'ie'),
 ];
 
 CalcDef? findCalculator(String id) {

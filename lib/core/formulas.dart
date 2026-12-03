@@ -299,6 +299,107 @@ class TtqcFormulas {
   static bool isPass(double defects, double rejectNum) => defects < rejectNum;
 }
 
+// ─── Finishing ────────────────────────────────────────────────────────────
+class FinishingFormulas {
+  static double shrinkagePct(double before, double after) => ((before - after) / before) * 100;
+  // Area shrinkage from both dimensions (not the sum of the two %).
+  static double areaShrinkagePct(double lBefore, double lAfter, double wBefore, double wAfter) =>
+      (1 - (lAfter * wAfter) / (lBefore * wBefore)) * 100;
+  static double stenterMetersPerHour(double speedMMin, double effPct) => speedMMin * 60 * (effPct / 100);
+  static double stenterKgPerHour(double mPerHr, double widthM, double gsm) => mPerHr * widthM * gsm / 1000;
+  // GSM after finishing: weight change raises GSM, area loss raises it too.
+  static double gsmAfterFinishing(
+          double gsmBefore, double lengthShrinkPct, double widthShrinkPct, double weightChangePct) =>
+      gsmBefore * (1 + weightChangePct / 100) / ((1 - lengthShrinkPct / 100) * (1 - widthShrinkPct / 100));
+  static double gsmChangePct(double before, double after) => ((after - before) / before) * 100;
+  // Padder pick-up: wet weight over dry weight.
+  static double pickupPct(double dryKg, double wetKg) => ((wetKg - dryKg) / dryKg) * 100;
+  // Chemical on fabric (g per kg fabric): pick-up% of liquor at conc g/L,
+  // liquor density ~1 kg/L, so g/kg = pick-up% x conc / 100.
+  static double chemicalPerKgFabric(double pickupPctVal, double concGL) => pickupPctVal * concGL / 100;
+  static double totalChemicalKg(double chemPerKg, double fabricKg) => chemPerKg * fabricKg / 1000;
+}
+
+// ─── Printing ─────────────────────────────────────────────────────────────
+class PrintingFormulas {
+  static double printedAreaM2(double totalAreaM2, double coveragePct) => totalAreaM2 * (coveragePct / 100);
+  static double pasteTotalKg(double printedAreaM2Val, double pastePerM2) => printedAreaM2Val * pastePerM2 / 1000;
+  static double pastePerPieceG(double totalKg, double pieces) => totalKg * 1000 / pieces;
+  // Rotary screen repeat = circumference of the screen cylinder.
+  static double repeatLengthMm(double diameterMm) => math.pi * diameterMm;
+  static double repeatsPerMetre(double repeatMm) => 1000 / repeatMm;
+  static double printMetersPerHour(double speedMMin, double effPct) => speedMMin * 60 * (effPct / 100);
+  static double printPiecesPerHour(double mPerHr, double pieceLengthM) => mPerHr / pieceLengthM;
+  static double pastePerHourKg(double mPerHr, double widthM, double pastePerM2) =>
+      mPerHr * widthM * pastePerM2 / 1000;
+}
+
+// ─── Spinning Prep ────────────────────────────────────────────────────────
+class SpinningPrepFormulas {
+  // Blowroom / scutcher: delivery speed x lap weight, with efficiency.
+  static double blowroomKgPerHour(double deliverySpeedMMin, double lapWeightGM, double effPct) =>
+      deliverySpeedMMin * 60 * lapWeightGM / 1000 * (effPct / 100);
+  static double kgPerShift(double kgPerHr, double hours) => kgPerHr * hours;
+  // 1 grain = 0.0648 g, 1 yard = 0.9144 m -> 1 grain/yd = 0.07087 g/m.
+  static double grainsYdToGM(double grainsYd) => grainsYd * 0.0648 / 0.9144;
+  static double gmToGrainsYd(double gm) => gm * 0.9144 / 0.0648;
+  static double cardingKgPerHour(double deliverySpeedMMin, double sliverGrainsYd, double effPct) =>
+      deliverySpeedMMin * 60 * grainsYdToGM(sliverGrainsYd) / 1000 * (effPct / 100);
+  // Draft = total feed weight per unit length / delivery weight per unit length.
+  static double drawFrameDraft(double feedSlivers, double feedSliverGM, double deliverySliverGM) =>
+      (feedSlivers * feedSliverGM) / deliverySliverGM;
+  static double drawFrameKgPerHour(double deliverySpeedMMin, double deliverySliverGM, double effPct) =>
+      deliverySpeedMMin * 60 * deliverySliverGM / 1000 * (effPct / 100);
+  static double comberLapFedKgPerHour(double nipsPerMin, double feedPerNipMm, double lapWeightGM) =>
+      nipsPerMin * (feedPerNipMm / 1000) * lapWeightGM * 60 / 1000;
+  static double comberNetKgPerHour(double fedKgHr, double noilPct, double effPct) =>
+      fedKgHr * (1 - noilPct / 100) * (effPct / 100);
+  static double comberNoilKgPerHour(double fedKgHr, double noilPct, double effPct) =>
+      fedKgHr * (noilPct / 100) * (effPct / 100);
+  static double noilPct(double noilWeight, double lapWeight) => (noilWeight / lapWeight) * 100;
+}
+
+// ─── Weaving Prep ─────────────────────────────────────────────────────────
+class WeavingPrepFormulas {
+  static double warpingMetersPerHour(double speedMMin, double effPct) => speedMMin * 60 * (effPct / 100);
+  // Yarn length per hour = m/hr x ends; weight = length (km) x tex (g/km).
+  static double warpingKgPerHour(double mPerHr, double totalEnds, double tex) => mPerHr * totalEnds * tex / 1e6;
+  static double warpingBeamHours(double beamLengthM, double mPerHr) => beamLengthM / mPerHr;
+  // Size add-on on the yarn = wet pick-up x bath concentration.
+  static double sizeAddonPct(double pickupPct, double concPct) => pickupPct * concPct / 100;
+  static double sizedWeightKg(double unsizedKg, double addonPct) => unsizedKg * (1 + addonPct / 100);
+  static double drySizeKg(double unsizedKg, double addonPct) => unsizedKg * addonPct / 100;
+  static double sizeLiquorKg(double unsizedKg, double pickupPct) => unsizedKg * pickupPct / 100;
+  static double windingSpeedMMin(double drumDiaM, double drumRpm) => math.pi * drumDiaM * drumRpm;
+  static double windingKgPerHourDrum(double speedMMin, double tex, double effPct) =>
+      speedMMin * 60 * tex / 1e6 * (effPct / 100);
+  static double windingTotalKgPerHour(double perDrumKgHr, double drums) => perDrumKgHr * drums;
+}
+
+// ─── Industrial Engineering ───────────────────────────────────────────────
+class IeFormulas {
+  static double normalTimeMin(double observedMin, double ratingPct) => observedMin * (ratingPct / 100);
+  // SMV (SAM) = observed x rating x (1 + allowances).
+  static double smvMin(double observedMin, double ratingPct, double allowancePct) =>
+      observedMin * (ratingPct / 100) * (1 + allowancePct / 100);
+  static double piecesPerHour(double smv) => 60 / smv;
+  static double taktTimeMin(double availableMin, double dailyTarget) => availableMin / dailyTarget;
+  static double operatorsRequired(double smv, double dailyTarget, double availableMin) =>
+      smv * dailyTarget / availableMin;
+  static double balanceEfficiencyPct(double required, double actual) => (required / actual) * 100;
+  static double manpowerRequired(double dailyTarget, double smv, double workingMin, double effPct) =>
+      dailyTarget * smv / (workingMin * (effPct / 100));
+  static double lineCapacityPcs(double operators, double workingMin, double effPct, double smv) =>
+      operators * workingMin * (effPct / 100) / smv;
+  // OEE (Nakajima): availability x performance x quality.
+  static double oeeAvailabilityPct(double plannedMin, double downtimeMin) =>
+      ((plannedMin - downtimeMin) / plannedMin) * 100;
+  static double oeePerformancePct(double idealCycleMin, double totalPieces, double operatingMin) =>
+      (idealCycleMin * totalPieces) / operatingMin * 100;
+  static double oeeQualityPct(double goodPieces, double totalPieces) => (goodPieces / totalPieces) * 100;
+  static double oeePct(double availPct, double perfPct, double qualPct) => availPct * perfPct * qualPct / 10000;
+}
+
 // ─── Unit converters (Converter page in the React app) ──────────────────────
 class UnitConverters {
   static double metersToYards(double m) => m * 1.09361;

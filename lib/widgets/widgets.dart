@@ -1,3 +1,4 @@
+import 'package:expressive_m3/expressive_m3.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -68,13 +69,10 @@ Color categoryColor(String id) {
   }
 }
 
-/// Two-stop gradient for a category icon tile: accent -> a deeper shade.
-List<Color> categoryGradient(String id) {
-  final c = categoryColor(id);
-  return [c, Color.lerp(c, Colors.black, 0.28) ?? c];
-}
-
 /// Gradient icon tile used for categories and calculator rows.
+/// Royal Indigo system: uniform violet gradient tile with an amber glyph
+/// (mockup C). Per-category accent colours still live on the category
+/// banner and chips (see categoryColor) — the home grid stays cohesive.
 class CategoryIconTile extends StatelessWidget {
   const CategoryIconTile({super.key, required this.categoryId, this.size = 48});
   final String categoryId;
@@ -82,26 +80,25 @@ class CategoryIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = categoryGradient(categoryId);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: colors,
+        gradient: const LinearGradient(
+          colors: [texViolet, texVioletDeep],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(size * 0.28),
+        borderRadius: BorderRadius.circular(size * 0.3),
         boxShadow: [
           BoxShadow(
-            color: colors.first.withValues(alpha: 0.35),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: texViolet.withValues(alpha: 0.45),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Icon(categoryIcon(categoryId), color: Colors.white, size: size * 0.5),
+      child: Icon(categoryIcon(categoryId), color: texGold, size: size * 0.5),
     );
   }
 }
@@ -164,6 +161,8 @@ class ResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // M3 Expressive emphasized type scale for the hero result value.
+    final emphasized = Theme.of(context).extension<EmphasizedTextTheme>();
     final text = results.map((r) => '${r.label(isBn)}: ${r.value}${r.unit.isNotEmpty ? ' ${r.unit}' : ''}').join('\n');
     return Card(
       elevation: 0,
@@ -172,11 +171,11 @@ class ResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Gold accent strip.
+          // Violet → amber accent strip (M3E expressive colour).
           Container(
             height: 4,
             decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [texAccent, texGold, texAccentDeep]),
+              gradient: LinearGradient(colors: [texViolet, texVioletDeep, texGold]),
             ),
           ),
           Padding(
@@ -247,12 +246,18 @@ class ResultCard extends StatelessWidget {
                           child: Text(
                             '${results[i].value}${results[i].unit.isNotEmpty ? ' ${results[i].unit}' : ''}',
                             textAlign: TextAlign.end,
-                            style: TextStyle(
-                              fontSize: i == 0 ? 30 : 22,
-                              fontWeight: FontWeight.bold,
-                              height: 1.1,
-                              color: i == 0 ? scheme.primary : null,
-                            ),
+                            style: i == 0
+                                ? (emphasized?.headlineLarge ??
+                                        const TextStyle(fontSize: 32, fontWeight: FontWeight.w700))
+                                    .copyWith(
+                                        color: scheme.primary,
+                                        height: 1.1,
+                                        fontWeight: FontWeight.w700)
+                                : const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.1,
+                                  ),
                           ),
                         ),
                       ],

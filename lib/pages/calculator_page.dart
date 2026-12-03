@@ -1,3 +1,4 @@
+import 'package:expressive_m3/expressive_m3.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -116,7 +117,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
         actions: [
           IconButton(
             icon: Icon(isFav ? Icons.star : Icons.star_border,
-                color: isFav ? Theme.of(context).colorScheme.primary : null),
+                color: isFav ? texAccent : null),
             onPressed: () => ref.read(favoritesProvider.notifier).toggle(def.id, prefs),
           ),
         ],
@@ -166,9 +167,33 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
           Row(
             children: [
               Expanded(
-                child: ElevatedButton(
-                  onPressed: () => _calculate(def, isBn),
-                  child: Text(tr('calculate', isBn)),
+                child: PressableScale(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [texGold, texAccent, texAccentDeep],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: [
+                        BoxShadow(
+                          color: texAccent.withValues(alpha: 0.4),
+                          blurRadius: 16,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        disabledBackgroundColor: Colors.transparent,
+                      ),
+                      onPressed: () => _calculate(def, isBn),
+                      child: Text(tr('calculate', isBn)),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),

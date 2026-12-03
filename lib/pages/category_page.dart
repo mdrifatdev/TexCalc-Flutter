@@ -1,3 +1,4 @@
+import 'package:expressive_m3/expressive_m3.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,21 +26,21 @@ class CategoryPage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          // Premium category banner.
+          // Category banner: category accent blended into the violet system.
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [accent.withValues(alpha: 0.18), accent.withValues(alpha: 0.05)],
+                colors: [accent.withValues(alpha: 0.20), texViolet.withValues(alpha: 0.12)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: accent.withValues(alpha: 0.25)),
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(color: accent.withValues(alpha: 0.30)),
             ),
             child: Row(
               children: [
-                CategoryIconTile(categoryId: cat.id, size: 52),
+                CategoryIconTile(categoryId: cat.id, size: 60),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -62,46 +63,47 @@ class CategoryPage extends ConsumerWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(20),
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
                 '${calcs.length} ${tr('calculators', isBn)}',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: accent),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: scheme.onPrimaryContainer),
               ),
             ),
           ),
           const SizedBox(height: 14),
           for (final c in calcs)
-            Card(
-              elevation: 0,
-              margin: const EdgeInsets.only(bottom: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                leading: CategoryIconTile(categoryId: c.category, size: 44),
-                title: Text(c.title(isBn), style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(c.formula(isBn),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12)),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: Icon(
-                        favorites.contains(c.id) ? Icons.star : Icons.star_border,
-                        color: favorites.contains(c.id) ? scheme.primary : null,
+            PressableScale(
+              child: Card(
+                elevation: 0,
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  leading: CategoryIconTile(categoryId: c.category, size: 44),
+                  title: Text(c.title(isBn), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(c.formula(isBn),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          favorites.contains(c.id) ? Icons.star : Icons.star_border,
+                          color: favorites.contains(c.id) ? texAccent : null,
+                        ),
+                        onPressed: () => ref.read(favoritesProvider.notifier).toggle(
+                              c.id,
+                              ref.read(sharedPrefsProvider),
+                            ),
                       ),
-                      onPressed: () => ref.read(favoritesProvider.notifier).toggle(
-                            c.id,
-                            ref.read(sharedPrefsProvider),
-                          ),
-                    ),
-                    Icon(Icons.chevron_right, color: Theme.of(context).hintColor, size: 18),
-                  ],
+                      Icon(Icons.chevron_right, color: Theme.of(context).hintColor, size: 18),
+                    ],
+                  ),
+                  onTap: () => context.push('/calc/${c.id}'),
                 ),
-                onTap: () => context.push('/calc/${c.id}'),
               ),
             ),
         ],

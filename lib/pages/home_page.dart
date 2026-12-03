@@ -1,3 +1,4 @@
+import 'package:expressive_m3/expressive_m3.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -45,20 +46,20 @@ class _HomePageState extends ConsumerState<HomePage> {
               padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [texAccent, texAccentDeep],
+                  colors: [texViolet, texVioletDeep],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 boxShadow: [
                   BoxShadow(
-                    color: texAccent.withValues(alpha: 0.4),
-                    blurRadius: 10,
+                    color: texViolet.withValues(alpha: 0.45),
+                    blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
                 ],
               ),
-              child: const Icon(Icons.calculate, color: Colors.black, size: 22),
+              child: const Icon(Icons.calculate, color: Colors.white, size: 22),
             ),
             const SizedBox(width: 10),
             Column(
@@ -108,58 +109,68 @@ class _HomePageState extends ConsumerState<HomePage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
-          // Premium gradient hero card with stats.
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFBBF24), texAccent, texAccentDeep],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+          // Royal Indigo hero card: violet gradient, white headline, amber
+          // stat chips. Counts stay live from the registry.
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: ExpressiveMotion.entrance,
+            curve: Curves.easeOutCubic,
+            builder: (context, t, child) => Opacity(
+              opacity: t,
+              child: Transform.translate(
+                offset: Offset(0, (1 - t) * 16),
+                child: child,
               ),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: texAccent.withValues(alpha: isDark ? 0.35 : 0.25),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('heroTitle', isBn),
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                    height: 1.2,
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [texViolet, texVioletDeep, texVioletDark],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(32),
+                boxShadow: [
+                  BoxShadow(
+                    color: texViolet.withValues(alpha: isDark ? 0.5 : 0.3),
+                    blurRadius: 24,
+                    offset: const Offset(0, 12),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  tr('heroSubtitle', isBn),
-                  style: const TextStyle(fontSize: 13.5, color: Colors.black87, height: 1.4),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    _heroStat('${allCalculators.length}', tr('calculators', isBn)),
-                    const SizedBox(width: 8),
-                    _heroStat('${categories.length}', tr('categories', isBn)),
-                    const SizedBox(width: 8),
-                    _heroStat('🧵', isBn ? 'অফলাইন' : 'Offline'),
-                  ],
-                ),
-              ],
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('heroTitle', isBn),
+                    style: (Theme.of(context).extension<EmphasizedTextTheme>()?.headlineMedium ??
+                            const TextStyle(fontSize: 28, fontWeight: FontWeight.w700))
+                        .copyWith(color: Colors.white, height: 1.2, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr('heroSubtitle', isBn),
+                    style: const TextStyle(fontSize: 13.5, color: Colors.white70, height: 1.4),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      _heroStat(Icons.calculate, '${allCalculators.length}', tr('calculators', isBn)),
+                      const SizedBox(width: 8),
+                      _heroStat(Icons.category, '${categories.length}', tr('categories', isBn)),
+                      const SizedBox(width: 8),
+                      _heroStat(Icons.wifi_off, '', isBn ? 'অফলাইন' : 'Offline'),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             '🧵 ${tr('heroNote', isBn)}',
-            style: TextStyle(color: scheme.primary, fontSize: 13, fontWeight: FontWeight.w600),
+            style: TextStyle(color: scheme.secondary, fontSize: 13, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
           // Polished search.
@@ -196,53 +207,57 @@ class _HomePageState extends ConsumerState<HomePage> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.05,
+                crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.92,
               ),
               itemCount: categories.length,
               itemBuilder: (context, i) {
                 final cat = categories[i];
                 final count = calculatorsForCategory(cat.id).length;
-                final accent = categoryColor(cat.id);
-                return InkWell(
-                  onTap: () => context.push('/category/${cat.id}'),
-                  borderRadius: BorderRadius.circular(20),
+                // Centered card (mockup C): big violet icon tile, amber-gold
+                // title, violet count pill. Spring press via PressableScale.
+                return PressableScale(
                   child: Card(
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              CategoryIconTile(categoryId: cat.id, size: 46),
-                              const Spacer(),
-                              Icon(Icons.chevron_right,
-                                  color: Theme.of(context).hintColor, size: 20),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Text(cat.title(isBn),
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                          const SizedBox(height: 4),
-                          Text(cat.desc(isBn),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => context.push('/category/${cat.id}'),
+                      borderRadius: BorderRadius.circular(28),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CategoryIconTile(categoryId: cat.id, size: 60),
+                            const SizedBox(height: 12),
+                            Text(
+                              cat.title(isBn),
+                              textAlign: TextAlign.center,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor, height: 1.35)),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(20),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: scheme.secondary,
+                              ),
                             ),
-                            child: Text(
-                              '$count ${tr('calculators', isBn)}',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: accent),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: scheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '$count ${tr('calculators', isBn)}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: scheme.onPrimaryContainer,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -264,11 +279,11 @@ class _HomePageState extends ConsumerState<HomePage> {
               Text(tr('noHistory', isBn), style: TextStyle(color: Theme.of(context).hintColor))
             else
               for (final h in history)
-                Card(
-                  elevation: 0,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  child: ListTile(
+                PressableScale(
+                  child: Card(
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     leading: Container(
                       padding: const EdgeInsets.all(8),
@@ -283,6 +298,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     trailing: Icon(Icons.chevron_right,
                         color: Theme.of(context).hintColor, size: 18),
                     onTap: () => context.push('/calc/${h.calcId}'),
+                    ),
                   ),
                 ),
             const SizedBox(height: 24),
@@ -301,22 +317,33 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _heroStat(String value, String label) => Expanded(
+  Widget _heroStat(IconData icon, String value, String label) => Expanded(
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.22),
+            color: Colors.white.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
           ),
           child: Column(
             children: [
-              Text(value,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 16, color: texGold),
+                  if (value.isNotEmpty) ...[
+                    const SizedBox(width: 4),
+                    Text(value,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white)),
+                  ],
+                ],
+              ),
               const SizedBox(height: 2),
               Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: Colors.black87, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w600)),
             ],
           ),
         ),
@@ -343,21 +370,22 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Widget _calcTile(BuildContext context, WidgetRef ref, CalcDef c, bool isBn) {
     final isFav = ref.watch(favoritesProvider).contains(c.id);
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        leading: CategoryIconTile(categoryId: c.category, size: 44),
-        title: Text(c.title(isBn), style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(categories.firstWhere((k) => k.id == c.category).title(isBn)),
-        trailing: IconButton(
-          icon: Icon(isFav ? Icons.star : Icons.star_border, color: isFav ? texAccent : null),
-          onPressed: () =>
-              ref.read(favoritesProvider.notifier).toggle(c.id, ref.read(sharedPrefsProvider)),
+    return PressableScale(
+      child: Card(
+        elevation: 0,
+        margin: const EdgeInsets.only(bottom: 10),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          leading: CategoryIconTile(categoryId: c.category, size: 44),
+          title: Text(c.title(isBn), style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(categories.firstWhere((k) => k.id == c.category).title(isBn)),
+          trailing: IconButton(
+            icon: Icon(isFav ? Icons.star : Icons.star_border, color: isFav ? texAccent : null),
+            onPressed: () =>
+                ref.read(favoritesProvider.notifier).toggle(c.id, ref.read(sharedPrefsProvider)),
+          ),
+          onTap: () => context.push('/calc/${c.id}'),
         ),
-        onTap: () => context.push('/calc/${c.id}'),
       ),
     );
   }

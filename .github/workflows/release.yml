@@ -69,7 +69,7 @@ jobs:
           storeFile=texcalc-release.keystore
           EOF
       - name: Build APK (release)
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64
       - name: Rename APK for the release
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk "TexCalc-$TAG.apk"

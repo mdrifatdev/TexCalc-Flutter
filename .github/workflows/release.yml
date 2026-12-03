@@ -82,6 +82,6 @@ jobs:
           generate_release_notes: true
           body: |
             TexCalc — bilingual Bangla/English textile engineering calculator.
-            23 calculators, offline-first, Android only.
+            33 calculators, offline-first, Android only.
             Install: download the TexCalc APK below and install it on your phone.
           files: TexCalc-${{ env.TAG }}.apk

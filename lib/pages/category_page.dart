@@ -19,22 +19,19 @@ class CategoryPage extends ConsumerWidget {
         orElse: () => categories.first);
     final calcs = calculatorsForCategory(cat.id);
     final favorites = ref.watch(favoritesProvider);
-    final accent = categoryColor(cat.id);
-    final scheme = Theme.of(context).colorScheme;
+    final accent =
+        categoryColor(cat.id, Theme.of(context).brightness == Brightness.dark);
     return Scaffold(
       appBar: AppBar(title: Text(cat.title(isBn))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          // Category banner: category accent blended into the violet system.
+          // Category banner: solid category tint (Editorial Ink — flat,
+          // no gradient) with the category hue on the tile + border.
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [accent.withValues(alpha: 0.20), texViolet.withValues(alpha: 0.12)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(32),
               border: Border.all(color: accent.withValues(alpha: 0.30)),
             ),
@@ -47,10 +44,14 @@ class CategoryPage extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(cat.title(isBn),
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                          style: const TextStyle(
+                              fontSize: 20, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 4),
                       Text(cat.desc(isBn),
-                          style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13, height: 1.4)),
+                          style: TextStyle(
+                              color: Theme.of(context).hintColor,
+                              fontSize: 13,
+                              height: 1.4)),
                     ],
                   ),
                 ),
@@ -63,25 +64,28 @@ class CategoryPage extends ConsumerWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: scheme.primaryContainer,
+                color: accent.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
                 '${calcs.length} ${tr('calculators', isBn)}',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: scheme.onPrimaryContainer),
+                style: TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.bold, color: accent),
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           for (final c in calcs)
             PressableScale(
               child: Card(
                 elevation: 0,
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   leading: CategoryIconTile(categoryId: c.category, size: 44),
-                  title: Text(c.title(isBn), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(c.title(isBn),
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(c.formula(isBn),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -90,16 +94,24 @@ class CategoryPage extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
+                        tooltip: isBn ? 'প্রিয়' : 'Favourite',
                         icon: Icon(
-                          favorites.contains(c.id) ? Icons.star : Icons.star_border,
-                          color: favorites.contains(c.id) ? texAccent : null,
+                          favorites.contains(c.id)
+                              ? Icons.star
+                              : Icons.star_border,
+                          color: favorites.contains(c.id) ? texVermilion : null,
                         ),
-                        onPressed: () => ref.read(favoritesProvider.notifier).toggle(
-                              c.id,
-                              ref.read(sharedPrefsProvider),
-                            ),
+                        onPressed: () {
+                          final added = !favorites.contains(c.id);
+                          ref.read(favoritesProvider.notifier).toggle(
+                                c.id,
+                                ref.read(sharedPrefsProvider),
+                              );
+                          showFavoriteSnackBar(context, isBn, added);
+                        },
                       ),
-                      Icon(Icons.chevron_right, color: Theme.of(context).hintColor, size: 18),
+                      Icon(Icons.chevron_right,
+                          color: Theme.of(context).hintColor, size: 18),
                     ],
                   ),
                   onTap: () => context.push('/calc/${c.id}'),

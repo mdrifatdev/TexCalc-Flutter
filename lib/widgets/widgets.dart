@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/calculators.dart';
-import '../core/providers.dart';
+import '../core/localization.dart';
 
 IconData categoryIcon(String id) {
   switch (id) {
@@ -36,43 +36,98 @@ IconData categoryIcon(String id) {
   }
 }
 
-/// Per-category accent colour — amber stays the brand colour, each
-/// category gets its own jewel tone for its icon tile / badge.
-Color categoryColor(String id) {
+/// Per-category accent colour (Editorial Ink: muted editorial set).
+/// Brightness-aware: muted hues for dark mode, deeper hues for light mode.
+/// Used ONLY for the tile glyph and the count pill — never for titles.
+Color categoryColor(String id, bool isDark) {
   switch (id) {
     case 'spinning':
-      return texAccent;
+      return isDark ? const Color(0xFF8FA3BF) : const Color(0xFF3B4A63);
     case 'weaving':
-      return const Color(0xFF38BDF8);
+      return isDark ? const Color(0xFF6FA8A0) : const Color(0xFF2F5D57);
     case 'knitting':
-      return const Color(0xFFF472B6);
+      return isDark ? const Color(0xFFD1949A) : const Color(0xFF8A3B46);
     case 'dyeing':
-      return const Color(0xFF2DD4BF);
+      return isDark ? const Color(0xFFD9B36A) : const Color(0xFF8A6414);
     case 'garments':
-      return const Color(0xFFA78BFA);
+      return isDark ? const Color(0xFFD08A6B) : const Color(0xFF96421F);
     case 'ttqc':
-      return const Color(0xFF34D399);
+      return isDark ? const Color(0xFF93B189) : const Color(0xFF4A6B43);
     case 'converter':
-      return const Color(0xFFFB923C);
+      return isDark ? const Color(0xFFA8B0BE) : const Color(0xFF4B5563);
     case 'finishing':
-      return const Color(0xFFFB7185);
+      return isDark ? const Color(0xFFB89AC4) : const Color(0xFF6B3A7A);
     case 'printing':
-      return const Color(0xFFEF4444);
+      return isDark ? const Color(0xFFD18A7E) : const Color(0xFF8A3324);
     case 'spinning-prep':
-      return const Color(0xFF84CC16);
+      return isDark ? const Color(0xFFA9B078) : const Color(0xFF5F6B2F);
     case 'weaving-prep':
-      return const Color(0xFF6366F1);
+      return isDark ? const Color(0xFF7E96C4) : const Color(0xFF2F4A7A);
     case 'ie':
-      return const Color(0xFF22D3EE);
+      return isDark ? const Color(0xFFD7DAE0) : const Color(0xFF1F2937);
     default:
-      return texAccent;
+      return isDark ? const Color(0xFF8FA3BF) : const Color(0xFF3B4A63);
   }
 }
 
-/// Gradient icon tile used for categories and calculator rows.
-/// Royal Indigo system: uniform violet gradient tile with an amber glyph
-/// (mockup C). Per-category accent colours still live on the category
-/// banner and chips (see categoryColor) — the home grid stays cohesive.
+/// Snackbar feedback for favourite toggles (copy/share/history have their
+/// own confirmations at their call sites).
+void showFavoriteSnackBar(BuildContext context, bool isBn, bool added) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+        content: Text(
+            tr(added ? 'addedToFavorites' : 'removedFromFavorites', isBn))),
+  );
+}
+
+/// Guided empty state (mobile-app-ui-design skill): icon + short text,
+/// never a bare blank screen.
+class EmptyState extends StatelessWidget {
+  const EmptyState(
+      {super.key, required this.icon, required this.title, this.subtitle});
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.10),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 40, color: scheme.primary),
+          ),
+          const SizedBox(height: 16),
+          Text(title,
+              textAlign: TextAlign.center,
+              style:
+                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          if (subtitle != null) ...[
+            const SizedBox(height: 8),
+            Text(subtitle!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 14,
+                    color: Theme.of(context).hintColor,
+                    height: 1.5)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Solid-tint icon tile for categories and calculator rows.
+/// Editorial Ink system: flat tint (glyph colour at 14% alpha over the
+/// surface) with the category hue as the glyph — no gradient (mockup B).
 class CategoryIconTile extends StatelessWidget {
   const CategoryIconTile({super.key, required this.categoryId, this.size = 48});
   final String categoryId;
@@ -80,25 +135,16 @@ class CategoryIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = categoryColor(categoryId, isDark);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [texViolet, texVioletDeep],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: accent.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(size * 0.3),
-        boxShadow: [
-          BoxShadow(
-            color: texViolet.withValues(alpha: 0.45),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-        ],
       ),
-      child: Icon(categoryIcon(categoryId), color: texGold, size: size * 0.5),
+      child: Icon(categoryIcon(categoryId), color: accent, size: size * 0.5),
     );
   }
 }
@@ -140,7 +186,8 @@ class FormulaBox extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5, height: 1.5),
+              style: const TextStyle(
+                  fontFamily: 'monospace', fontSize: 13.5, height: 1.5),
             ),
           ),
         ],
@@ -150,10 +197,16 @@ class FormulaBox extends StatelessWidget {
 }
 
 class ResultCard extends StatelessWidget {
-  const ResultCard({super.key, required this.results, required this.isBn, required this.onCopy, this.onShare});
+  const ResultCard(
+      {super.key,
+      required this.results,
+      required this.isBn,
+      required this.onCopy,
+      this.onShare});
   final List<CalcResult> results;
   final bool isBn;
   final void Function(String text) onCopy;
+
   /// When provided, a Share button appears next to Copy and opens the
   /// system share sheet with the calculation (see buildShareText).
   final void Function()? onShare;
@@ -163,7 +216,10 @@ class ResultCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     // M3 Expressive emphasized type scale for the hero result value.
     final emphasized = Theme.of(context).extension<EmphasizedTextTheme>();
-    final text = results.map((r) => '${r.label(isBn)}: ${r.value}${r.unit.isNotEmpty ? ' ${r.unit}' : ''}').join('\n');
+    final text = results
+        .map((r) =>
+            '${r.label(isBn)}: ${r.value}${r.unit.isNotEmpty ? ' ${r.unit}' : ''}')
+        .join('\n');
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -171,12 +227,11 @@ class ResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Violet → amber accent strip (M3E expressive colour).
+          // Primary accent strip at 15% alpha (Editorial Ink: flat, no
+          // multi-colour gradient).
           Container(
             height: 4,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [texViolet, texVioletDeep, texGold]),
-            ),
+            color: scheme.primary.withValues(alpha: 0.15),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
@@ -188,18 +243,21 @@ class ResultCard extends StatelessWidget {
                     color: scheme.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(Icons.analytics_outlined, size: 20, color: scheme.primary),
+                  child: Icon(Icons.analytics_outlined,
+                      size: 20, color: scheme.primary),
                 ),
                 const SizedBox(width: 10),
                 Text(isBn ? 'ফলাফল' : 'Result',
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold)),
                 const Spacer(),
                 if (onShare != null) ...[
                   IconButton(
                     tooltip: isBn ? 'শেয়ার' : 'Share',
                     style: IconButton.styleFrom(
                       backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: onShare,
                     icon: Icon(Icons.share, size: 18, color: scheme.primary),
@@ -210,7 +268,8 @@ class ResultCard extends StatelessWidget {
                   tooltip: isBn ? 'কপি' : 'Copy',
                   style: IconButton.styleFrom(
                     backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: text));
@@ -237,7 +296,7 @@ class ResultCard extends StatelessWidget {
                             results[i].label(isBn),
                             style: TextStyle(
                               color: Theme.of(context).hintColor,
-                              fontSize: i == 0 ? 13 : 14,
+                              fontSize: i == 0 ? 12 : 14,
                             ),
                           ),
                         ),
@@ -248,13 +307,15 @@ class ResultCard extends StatelessWidget {
                             textAlign: TextAlign.end,
                             style: i == 0
                                 ? (emphasized?.headlineLarge ??
-                                        const TextStyle(fontSize: 32, fontWeight: FontWeight.w700))
+                                        const TextStyle(
+                                            fontSize: 32,
+                                            fontWeight: FontWeight.w700))
                                     .copyWith(
                                         color: scheme.primary,
                                         height: 1.1,
                                         fontWeight: FontWeight.w700)
                                 : const TextStyle(
-                                    fontSize: 22,
+                                    fontSize: 20,
                                     fontWeight: FontWeight.bold,
                                     height: 1.1,
                                   ),
@@ -275,7 +336,12 @@ class ResultCard extends StatelessWidget {
 }
 
 class NumField extends StatelessWidget {
-  const NumField({super.key, required this.label, required this.controller, this.unit = '', this.onChanged});
+  const NumField(
+      {super.key,
+      required this.label,
+      required this.controller,
+      this.unit = '',
+      this.onChanged});
   final String label;
   final TextEditingController controller;
   final String unit;
@@ -283,20 +349,38 @@ class NumField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]'))],
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(fontSize: 14),
-        suffixText: unit.isEmpty ? null : unit,
-        suffixStyle: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.primary,
+    // Rebuilt on text change so the clear (X) affordance appears only
+    // once the field has text.
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) => TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        keyboardType:
+            const TextInputType.numberWithOptions(decimal: true, signed: true),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]'))
+        ],
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: const TextStyle(fontSize: 14),
+          suffixText: unit.isEmpty ? null : unit,
+          suffixStyle: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          suffixIcon: value.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.clear, size: 20),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged?.call('');
+                  },
+                ),
         ),
       ),
     );

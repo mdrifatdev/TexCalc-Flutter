@@ -34,10 +34,13 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     super.dispose();
   }
 
-  TextEditingController _controllerFor(CalcInput input) => _controllers.putIfAbsent(
+  TextEditingController _controllerFor(CalcInput input) =>
+      _controllers.putIfAbsent(
         input.key,
         () => TextEditingController(
-            text: input.defaultValue == null ? '' : _trimNum(input.defaultValue!)),
+            text: input.defaultValue == null
+                ? ''
+                : _trimNum(input.defaultValue!)),
       );
 
   static String _trimNum(double v) {
@@ -51,7 +54,8 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       final parsed = double.tryParse(_controllerFor(input).text.trim());
       if (parsed == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${input.label(isBn)}: ${tr('enterValue', isBn)}')),
+          SnackBar(
+              content: Text('${input.label(isBn)}: ${tr('enterValue', isBn)}')),
         );
         return;
       }
@@ -64,17 +68,23 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
           HistoryEntry(
             calcId: def.id,
             title: def.title(isBn),
-            summary: results.map((r) => '${r.label(isBn)}: ${r.value} ${r.unit}').join(' • '),
+            summary: results
+                .map((r) => '${r.label(isBn)}: ${r.value} ${r.unit}')
+                .join(' • '),
             at: DateTime.now(),
           ),
           prefs,
         );
+    // Peak-end feedback: confirm the calculation was saved to history.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('savedToHistory', isBn))),
+    );
   }
 
   /// Opens the system share sheet with the current calculation:
   /// calculator name, inputs, results, formula, and TexCalc as source.
   /// Plain-text share — no extra Android manifest config is needed.
-  void _shareResults(CalcDef def, bool isBn) {
+  Future<void> _shareResults(CalcDef def, bool isBn) async {
     if (_results == null) return;
     final text = buildShareText(
       title: def.title(isBn),
@@ -92,7 +102,12 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       formula: def.formula(isBn),
       isBn: isBn,
     );
-    SharePlus.instance.share(ShareParams(text: text, subject: def.title(isBn)));
+    await SharePlus.instance
+        .share(ShareParams(text: text, subject: def.title(isBn)));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('shared', isBn))),
+    );
   }
 
   @override
@@ -100,7 +115,8 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     final isBn = ref.watch(isBnProvider);
     final def = findCalculator(widget.calcId);
     if (def == null) {
-      return Scaffold(appBar: AppBar(), body: Center(child: Text(tr('noResults', isBn))));
+      return Scaffold(
+          appBar: AppBar(), body: Center(child: Text(tr('noResults', isBn))));
     }
     if (def.special == 'count') return const CountConverterPage();
     if (def.special == 'aql') return const AqlPage();
@@ -108,118 +124,137 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
 
     final prefs = ref.read(sharedPrefsProvider);
     final isFav = ref.watch(favoritesProvider).contains(def.id);
-    final cat = categories.firstWhere((k) => k.id == def.category, orElse: () => categories.first);
-    final accent = categoryColor(def.category);
+    final cat = categories.firstWhere((k) => k.id == def.category,
+        orElse: () => categories.first);
+    final accent = categoryColor(
+        def.category, Theme.of(context).brightness == Brightness.dark);
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(def.title(isBn)),
         actions: [
           IconButton(
+            tooltip: isBn ? 'প্রিয়' : 'Favourite',
             icon: Icon(isFav ? Icons.star : Icons.star_border,
-                color: isFav ? texAccent : null),
-            onPressed: () => ref.read(favoritesProvider.notifier).toggle(def.id, prefs),
+                color: isFav ? texVermilion : null),
+            onPressed: () {
+              ref.read(favoritesProvider.notifier).toggle(def.id, prefs);
+              showFavoriteSnackBar(context, isBn, !isFav);
+            },
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      body: Column(
         children: [
-          // Premium category chip.
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(20),
-              ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              children: [
+                // Premium category chip.
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(categoryIcon(def.category),
+                            size: 15, color: accent),
+                        const SizedBox(width: 6),
+                        Text(cat.title(isBn),
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: accent)),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FormulaBox(text: def.formula(isBn)),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Container(
+                        width: 4,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
+                          borderRadius: BorderRadius.circular(2),
+                        )),
+                    const SizedBox(width: 8),
+                    Text(tr('inputs', isBn),
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                for (final input in def.inputs) ...[
+                  NumField(
+                      label: input.label(isBn),
+                      controller: _controllerFor(input),
+                      unit: input.unit),
+                  const SizedBox(height: 12),
+                ],
+                if (_results != null) ...[
+                  const SizedBox(height: 8),
+                  ResultCard(
+                    results: _results!,
+                    isBn: isBn,
+                    onCopy: (_) => ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(tr('copied', isBn)))),
+                    onShare: () => _shareResults(def, isBn),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          // Thumb-zone action bar: Calculate pinned at the bottom, full
+          // width (mobile-app-ui-design skill). Flat vermilion fill comes
+          // from the ElevatedButton theme — no gradient.
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              border: Border(top: BorderSide(color: scheme.outlineVariant)),
+            ),
+            child: SafeArea(
+              top: false,
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(categoryIcon(def.category), size: 15, color: accent),
-                  const SizedBox(width: 6),
-                  Text(cat.title(isBn),
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: accent)),
+                  Expanded(
+                    child: PressableScale(
+                      child: ElevatedButton(
+                        onPressed: () => _calculate(def, isBn),
+                        child: Text(tr('calculate', isBn)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton(
+                    onPressed: () {
+                      setState(() {
+                        _results = null;
+                        for (final input in def.inputs) {
+                          _controllerFor(input).text =
+                              input.defaultValue == null
+                                  ? ''
+                                  : _trimNum(input.defaultValue!);
+                        }
+                      });
+                    },
+                    child: Text(tr('reset', isBn)),
+                  ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          FormulaBox(text: def.formula(isBn)),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Container(width: 4, height: 18, decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-                borderRadius: BorderRadius.circular(2),
-              )),
-              const SizedBox(width: 8),
-              Text(tr('inputs', isBn), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          for (final input in def.inputs) ...[
-            NumField(label: input.label(isBn), controller: _controllerFor(input), unit: input.unit),
-            const SizedBox(height: 12),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: PressableScale(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [texGold, texAccent, texAccentDeep],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                          color: texAccent.withValues(alpha: 0.4),
-                          blurRadius: 16,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        disabledBackgroundColor: Colors.transparent,
-                      ),
-                      onPressed: () => _calculate(def, isBn),
-                      child: Text(tr('calculate', isBn)),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              OutlinedButton(
-                onPressed: () {
-                  setState(() {
-                    _results = null;
-                    for (final input in def.inputs) {
-                      _controllerFor(input).text =
-                          input.defaultValue == null ? '' : _trimNum(input.defaultValue!);
-                    }
-                  });
-                },
-                child: Text(tr('reset', isBn)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          if (_results != null)
-            ResultCard(
-              results: _results!,
-              isBn: isBn,
-              onCopy: (_) => ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text(tr('copied', isBn)))),
-              onShare: () => _shareResults(def, isBn),
-            ),
         ],
       ),
     );
@@ -288,7 +323,8 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
           HistoryEntry(
             calcId: 'sp-count',
             title: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion',
-            summary: 'Ne ${_ne.text} • Tex ${_tex.text} • Denier ${_denier.text} • Nm ${_nm.text}',
+            summary:
+                'Ne ${_ne.text} • Tex ${_tex.text} • Denier ${_denier.text} • Nm ${_nm.text}',
             at: DateTime.now(),
           ),
           prefs,
@@ -299,27 +335,43 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
   Widget build(BuildContext context) {
     final isBn = ref.watch(isBnProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion')),
+      appBar:
+          AppBar(title: Text(isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          const FormulaBox(text: 'Tex = 590.5 / Ne  •  Denier = 5315 / Ne  •  Nm = Ne × 1.693'),
+          const FormulaBox(
+              text:
+                  'Tex = 590.5 / Ne  •  Denier = 5315 / Ne  •  Nm = Ne × 1.693'),
           const SizedBox(height: 12),
-          Text(tr('bidirectionalHint', isBn), style: TextStyle(color: Theme.of(context).hintColor)),
+          Text(tr('bidirectionalHint', isBn),
+              style: TextStyle(color: Theme.of(context).hintColor)),
           const SizedBox(height: 16),
-          NumField(label: 'Ne', controller: _ne, onChanged: (_) => _updateFrom('Ne')),
+          NumField(
+              label: 'Ne',
+              controller: _ne,
+              onChanged: (_) => _updateFrom('Ne')),
           const SizedBox(height: 10),
-          NumField(label: 'Tex', controller: _tex, onChanged: (_) => _updateFrom('Tex')),
+          NumField(
+              label: 'Tex',
+              controller: _tex,
+              onChanged: (_) => _updateFrom('Tex')),
           const SizedBox(height: 10),
-          NumField(label: 'Denier', controller: _denier, onChanged: (_) => _updateFrom('Denier')),
+          NumField(
+              label: 'Denier',
+              controller: _denier,
+              onChanged: (_) => _updateFrom('Denier')),
           const SizedBox(height: 10),
-          NumField(label: 'Nm', controller: _nm, onChanged: (_) => _updateFrom('Nm')),
+          NumField(
+              label: 'Nm',
+              controller: _nm,
+              onChanged: (_) => _updateFrom('Nm')),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: () {
               _saveHistory();
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(isBn ? 'সংরক্ষিত হয়েছে' : 'Saved to history')),
+                SnackBar(content: Text(tr('savedToHistory', isBn))),
               );
             },
             child: Text(isBn ? 'সংরক্ষণ করুন' : 'Save to History'),
@@ -368,7 +420,8 @@ class _AqlPageState extends ConsumerState<AqlPage> {
             HistoryEntry(
               calcId: 'tt-aql',
               title: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
-              summary: 'Lot $lot • AQL $_aql • Sample ${_result!.sample} • Ac ${_result!.accept} / Re ${_result!.reject}',
+              summary:
+                  'Lot $lot • AQL $_aql • Sample ${_result!.sample} • Ac ${_result!.accept} / Re ${_result!.reject}',
               at: DateTime.now(),
             ),
             prefs,
@@ -386,7 +439,8 @@ class _AqlPageState extends ConsumerState<AqlPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          const FormulaBox(text: 'ISO 2859-1 — General Inspection Level II (G2) default'),
+          const FormulaBox(
+              text: 'ISO 2859-1 — General Inspection Level II (G2) default'),
           const SizedBox(height: 16),
           NumField(label: tr('lotSize', isBn), controller: _lot),
           const SizedBox(height: 10),
@@ -410,7 +464,9 @@ class _AqlPageState extends ConsumerState<AqlPage> {
           const SizedBox(height: 10),
           NumField(label: tr('defectsFound', isBn), controller: _defects),
           const SizedBox(height: 16),
-          ElevatedButton(onPressed: () => _calculate(isBn), child: Text(tr('calculate', isBn))),
+          ElevatedButton(
+              onPressed: () => _calculate(isBn),
+              child: Text(tr('calculate', isBn))),
           const SizedBox(height: 16),
           if (_result != null)
             ResultCard(
@@ -431,32 +487,59 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                     (tr('sampleSize', isBn), '${r.sample}'),
                     ('Accept (Ac)', '${r.accept}'),
                     ('Reject (Re)', '${r.reject}'),
-                    (tr('verdict', isBn),
-                        found <= r.accept ? tr('pass', isBn) : tr('fail', isBn)),
+                    (
+                      tr('verdict', isBn),
+                      found <= r.accept ? tr('pass', isBn) : tr('fail', isBn)
+                    ),
                   ],
-                  formula: 'ISO 2859-1 — General Inspection Level II (G2) default',
+                  formula:
+                      'ISO 2859-1 — General Inspection Level II (G2) default',
                   isBn: isBn,
                 );
-                SharePlus.instance.share(ShareParams(
-                    text: text, subject: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling'));
+                SharePlus.instance
+                    .share(ShareParams(
+                        text: text,
+                        subject: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling'))
+                    .then((_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr('shared', isBn))),
+                    );
+                  }
+                });
               },
               results: [
                 rt(tr('lotRange', isBn), tr('lotRange', isBn), _result!.range),
-                CalcResult(labelBn: 'স্যাম্পল সাইজ', labelEn: 'Sample Size', value: '${_result!.sample}'),
-                CalcResult(labelBn: 'Accept (Ac)', labelEn: 'Accept (Ac)', value: '${_result!.accept}'),
-                CalcResult(labelBn: 'Reject (Re)', labelEn: 'Reject (Re)', value: '${_result!.reject}'),
-                rt(tr('verdict', isBn), tr('verdict', isBn),
-                    found <= _result!.accept ? tr('pass', isBn) : tr('fail', isBn)),
+                CalcResult(
+                    labelBn: 'স্যাম্পল সাইজ',
+                    labelEn: 'Sample Size',
+                    value: '${_result!.sample}'),
+                CalcResult(
+                    labelBn: 'Accept (Ac)',
+                    labelEn: 'Accept (Ac)',
+                    value: '${_result!.accept}'),
+                CalcResult(
+                    labelBn: 'Reject (Re)',
+                    labelEn: 'Reject (Re)',
+                    value: '${_result!.reject}'),
+                rt(
+                    tr('verdict', isBn),
+                    tr('verdict', isBn),
+                    found <= _result!.accept
+                        ? tr('pass', isBn)
+                        : tr('fail', isBn)),
               ],
             ),
           if (_result != null) ...[
             const SizedBox(height: 8),
             Text(
               passed
-                  ? (isBn ? '✅ পাওয়া ডিফেক্ট ($found) Accept সংখ্যার মধ্যে আছে — লট পাস।'
-                          : '✅ Defects found ($found) are within Accept — lot passes.')
-                  : (isBn ? '❌ পাওয়া ডিফেক্ট ($found) Accept সংখ্যা ছাড়িয়ে গেছে — লট ফেল।'
-                          : '❌ Defects found ($found) exceed Accept — lot fails.'),
+                  ? (isBn
+                      ? '✅ পাওয়া ডিফেক্ট ($found) Accept সংখ্যার মধ্যে আছে — লট পাস।'
+                      : '✅ Defects found ($found) are within Accept — lot passes.')
+                  : (isBn
+                      ? '❌ পাওয়া ডিফেক্ট ($found) Accept সংখ্যা ছাড়িয়ে গেছে — লট ফেল।'
+                      : '❌ Defects found ($found) exceed Accept — lot fails.'),
             ),
           ],
         ],
@@ -485,16 +568,26 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
 
   double _convert(double v) {
     switch (_dir) {
-      case 'm→yd': return UnitConverters.metersToYards(v);
-      case 'yd→m': return UnitConverters.yardsToMeters(v);
-      case 'cm→in': return UnitConverters.cmToInch(v);
-      case 'in→cm': return UnitConverters.inchToCm(v);
-      case 'kg→lb': return UnitConverters.kgToLb(v);
-      case 'lb→kg': return UnitConverters.lbToKg(v);
-      case 'g→oz': return UnitConverters.gramToOunce(v);
-      case '°C→°F': return UnitConverters.celsiusToFahrenheit(v);
-      case '°F→°C': return UnitConverters.fahrenheitToCelsius(v);
-      default: return v;
+      case 'm→yd':
+        return UnitConverters.metersToYards(v);
+      case 'yd→m':
+        return UnitConverters.yardsToMeters(v);
+      case 'cm→in':
+        return UnitConverters.cmToInch(v);
+      case 'in→cm':
+        return UnitConverters.inchToCm(v);
+      case 'kg→lb':
+        return UnitConverters.kgToLb(v);
+      case 'lb→kg':
+        return UnitConverters.lbToKg(v);
+      case 'g→oz':
+        return UnitConverters.gramToOunce(v);
+      case '°C→°F':
+        return UnitConverters.celsiusToFahrenheit(v);
+      case '°F→°C':
+        return UnitConverters.fahrenheitToCelsius(v);
+      default:
+        return v;
     }
   }
 
@@ -518,9 +611,13 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
             initialValue: _type,
             decoration: InputDecoration(labelText: tr('unitType', isBn)),
             items: [
-              DropdownMenuItem(value: 'length', child: Text(isBn ? 'দৈর্ঘ্য' : 'Length')),
-              DropdownMenuItem(value: 'weight', child: Text(isBn ? 'ওজন' : 'Weight')),
-              DropdownMenuItem(value: 'temperature', child: Text(isBn ? 'তাপমাত্রা' : 'Temperature')),
+              DropdownMenuItem(
+                  value: 'length', child: Text(isBn ? 'দৈর্ঘ্য' : 'Length')),
+              DropdownMenuItem(
+                  value: 'weight', child: Text(isBn ? 'ওজন' : 'Weight')),
+              DropdownMenuItem(
+                  value: 'temperature',
+                  child: Text(isBn ? 'তাপমাত্রা' : 'Temperature')),
             ],
             onChanged: (nv) => setState(() {
               _type = nv!;
@@ -530,11 +627,16 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             initialValue: _dir,
-            items: _dirs[_type]!.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+            items: _dirs[_type]!
+                .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                .toList(),
             onChanged: (nv) => setState(() => _dir = nv!),
           ),
           const SizedBox(height: 10),
-          NumField(label: tr('fromValue', isBn), controller: _value, onChanged: (_) => setState(() {})),
+          NumField(
+              label: tr('fromValue', isBn),
+              controller: _value,
+              onChanged: (_) => setState(() {})),
           const SizedBox(height: 16),
           if (out != null)
             ResultCard(
@@ -545,19 +647,38 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
                 final text = buildShareText(
                   title: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter',
                   inputs: [
-                    (tr('fromValue', isBn), '${_value.text.trim()} ${_dir.split('→').first}'),
+                    (
+                      tr('fromValue', isBn),
+                      '${_value.text.trim()} ${_dir.split('→').first}'
+                    ),
                   ],
                   results: [
-                    (isBn ? 'ফলাফল' : 'Result',
-                        '${out.toStringAsFixed(2)} ${_dir.split('→').last}'),
+                    (
+                      isBn ? 'ফলাফল' : 'Result',
+                      '${out.toStringAsFixed(2)} ${_dir.split('→').last}'
+                    ),
                   ],
                   formula: _dir,
                   isBn: isBn,
                 );
-                SharePlus.instance.share(ShareParams(
-                    text: text, subject: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter'));
+                SharePlus.instance
+                    .share(ShareParams(
+                        text: text,
+                        subject: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter'))
+                    .then((_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr('shared', isBn))),
+                    );
+                  }
+                });
               },
-              results: [CalcResult(labelBn: 'ফলাফল', labelEn: 'Result', value: out.toStringAsFixed(2))],
+              results: [
+                CalcResult(
+                    labelBn: 'ফলাফল',
+                    labelEn: 'Result',
+                    value: out.toStringAsFixed(2))
+              ],
             ),
         ],
       ),

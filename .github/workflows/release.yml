@@ -1,0 +1,71 @@
+name: Release TexCalc
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. 1.0.0 (tag will be v1.0.0)"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build APK and publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Flutter 3.35.7
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.7"
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate launcher icons
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 tools/generate_icons.py
+      - name: Analyse
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+      - name: Build APK (release)
+        run: flutter build apk --release
+      - name: Rename APK for the release
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="v${{ inputs.version }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          cp build/app/outputs/flutter-apk/app-release.apk "TexCalc-$TAG.apk"
+          ls -lh "TexCalc-$TAG.apk"
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: Version ${{ env.TAG }}
+          generate_release_notes: true
+          body: |
+            TexCalc — bilingual Bangla/English textile engineering calculator.
+            20 calculators, offline-first, Android only.
+            Install: download the TexCalc APK below and install it on your phone.
+          files: TexCalc-${{ env.TAG }}.apk

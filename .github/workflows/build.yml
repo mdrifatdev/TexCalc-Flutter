@@ -42,6 +42,15 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test
+      - name: Set up release signing key
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/texcalc-release.keystore
+          cat > android/key.properties <<EOF
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=texcalc-release.keystore
+          EOF
       - name: Build APK (release)
         run: flutter build apk --release
       - name: Upload APK

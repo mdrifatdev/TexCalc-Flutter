@@ -1530,14 +1530,55 @@ List<CalcDef> calculatorsForCategory(String categoryId) =>
 /// Shared calculator search: matches the Bangla title, English title, or
 /// id (case-insensitive). Used by both the Home tab search field and the
 /// Search tab so the two never drift apart. Empty query returns no
-/// results (the caller shows categories / guidance instead).
-List<CalcDef> searchCalculators(String query) {
+/// results (the caller shows categories / guidance instead), unless a
+/// [categoryId] filter is set — then an empty query returns every
+/// calculator in that category (filter-only browsing).
+List<CalcDef> searchCalculators(String query, {String? categoryId}) {
   final q = query.trim().toLowerCase();
-  if (q.isEmpty) return <CalcDef>[];
-  return allCalculators
+  Iterable<CalcDef> pool = allCalculators;
+  if (categoryId != null) {
+    pool = pool.where((c) => c.category == categoryId);
+  }
+  if (q.isEmpty) {
+    return categoryId == null ? <CalcDef>[] : pool.toList();
+  }
+  return pool
       .where((c) =>
           c.titleBn.toLowerCase().contains(q) ||
           c.titleEn.toLowerCase().contains(q) ||
           c.id.contains(q))
       .toList();
+}
+
+/// Popular calculators for the Home dashboard: the user's most recently
+/// used calculators first (from history, most recent first, deduplicated),
+/// filled up to 4 with the curated evergreen picks. Never empty — the
+/// curated list guarantees a full section on a fresh install.
+const List<String> _curatedPopularIds = [
+  'sp-count', // Yarn Count Converter
+  'wv-gsm', // GSM & Cover Factor
+  'gm-consumption', // Fabric Consumption & Marker
+  'co-unit', // Unit Converter
+];
+
+List<CalcDef> popularCalculators(List<String> historyCalcIds) {
+  final seen = <String>{};
+  final out = <CalcDef>[];
+  void addId(String id) {
+    if (seen.contains(id)) return;
+    final calc = findCalculator(id);
+    if (calc == null) return;
+    seen.add(id);
+    out.add(calc);
+  }
+
+  for (final id in historyCalcIds) {
+    addId(id);
+    if (out.length >= 4) return out;
+  }
+  for (final id in _curatedPopularIds) {
+    addId(id);
+    if (out.length >= 4) break;
+  }
+  return out;
 }

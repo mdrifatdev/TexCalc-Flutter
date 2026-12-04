@@ -108,5 +108,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('ক্যালকুলেটরের নাম লিখে খুঁজুন'), findsOneWidget);
     });
+
+    testWidgets('nav labels are 13sp in both themes', (tester) async {
+      for (final brightness in [Brightness.dark, Brightness.light]) {
+        await pumpHome(tester, brightness);
+        final theme = tester.widget<NavigationBarTheme>(
+            find.byType(NavigationBarTheme).first);
+        final selectedStyle = theme.data.labelTextStyle!
+            .resolve({WidgetState.selected});
+        expect(selectedStyle?.fontSize, 13,
+            reason: 'nav labels are 13sp in $brightness');
+      }
+    });
   });
 }

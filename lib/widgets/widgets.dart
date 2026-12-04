@@ -39,34 +39,41 @@ IconData categoryIcon(String id) {
 /// Per-category accent colour (Editorial Ink: muted editorial set).
 /// Brightness-aware: muted hues for dark mode, deeper hues for light mode.
 /// Used ONLY for the tile glyph and the count pill — never for titles.
+/// Harmonized 2026-12-04: one family — every hue shares a saturation/
+/// lightness band (light: S≈0.4, L≈0.33; dark: S≈0.45, L≈0.70) so no
+/// colour looks muddy or clashing, and near-duplicates were spread apart
+/// (spinning indigo vs weaving-prep azure vs converter warm stone; rose vs
+/// red vs orange). Count-label contrast verified WCAG AA (4.5:1+): the
+/// weakest is weaving light at 5.48:1, the darkest dark hue at 6.07:1;
+/// glyph icons sit at 4.5:1+ against their 14% tint (3:1 required).
 Color categoryColor(String id, bool isDark) {
   switch (id) {
-    case 'spinning':
-      return isDark ? const Color(0xFF8FA3BF) : const Color(0xFF3B4A63);
-    case 'weaving':
-      return isDark ? const Color(0xFF6FA8A0) : const Color(0xFF2F5D57);
-    case 'knitting':
-      return isDark ? const Color(0xFFD1949A) : const Color(0xFF8A3B46);
-    case 'dyeing':
-      return isDark ? const Color(0xFFD9B36A) : const Color(0xFF8A6414);
-    case 'garments':
-      return isDark ? const Color(0xFFD08A6B) : const Color(0xFF96421F);
-    case 'ttqc':
-      return isDark ? const Color(0xFF93B189) : const Color(0xFF4A6B43);
-    case 'converter':
-      return isDark ? const Color(0xFFA8B0BE) : const Color(0xFF4B5563);
-    case 'finishing':
-      return isDark ? const Color(0xFFB89AC4) : const Color(0xFF6B3A7A);
-    case 'printing':
-      return isDark ? const Color(0xFFD18A7E) : const Color(0xFF8A3324);
-    case 'spinning-prep':
-      return isDark ? const Color(0xFFA9B078) : const Color(0xFF5F6B2F);
-    case 'weaving-prep':
-      return isDark ? const Color(0xFF7E96C4) : const Color(0xFF2F4A7A);
-    case 'ie':
-      return isDark ? const Color(0xFFD7DAE0) : const Color(0xFF1F2937);
+    case 'spinning': // indigo
+      return isDark ? const Color(0xFF9099D5) : const Color(0xFF313A77);
+    case 'weaving': // teal
+      return isDark ? const Color(0xFF90D5CC) : const Color(0xFF2F746B);
+    case 'knitting': // rose
+      return isDark ? const Color(0xFFD590A7) : const Color(0xFF81314C);
+    case 'dyeing': // amber
+      return isDark ? const Color(0xFFD5C090) : const Color(0xFF7A632E);
+    case 'garments': // burnt orange
+      return isDark ? const Color(0xFFD5AC90) : const Color(0xFF86502D);
+    case 'ttqc': // forest green
+      return isDark ? const Color(0xFF90D599) : const Color(0xFF396F40);
+    case 'converter': // warm stone (low saturation, not flat grey)
+      return isDark ? const Color(0xFFC2B5A3) : const Color(0xFF6A5E4D);
+    case 'finishing': // violet
+      return isDark ? const Color(0xFFC090D5) : const Color(0xFF67377B);
+    case 'printing': // brick red
+      return isDark ? const Color(0xFFD59092) : const Color(0xFF822B2E);
+    case 'spinning-prep': // olive
+      return isDark ? const Color(0xFFC3D590) : const Color(0xFF5F6E35);
+    case 'weaving-prep': // azure
+      return isDark ? const Color(0xFF90B0D5) : const Color(0xFF2E527A);
+    case 'ie': // deep violet-blue
+      return isDark ? const Color(0xFF9990D5) : const Color(0xFF3B3371);
     default:
-      return isDark ? const Color(0xFF8FA3BF) : const Color(0xFF3B4A63);
+      return isDark ? const Color(0xFF9099D5) : const Color(0xFF313A77);
   }
 }
 
@@ -144,7 +151,7 @@ class CategoryIconTile extends StatelessWidget {
         color: accent.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
-      child: Icon(categoryIcon(categoryId), color: accent, size: size * 0.5),
+      child: Icon(categoryIcon(categoryId), color: accent, size: size * 0.55),
     );
   }
 }

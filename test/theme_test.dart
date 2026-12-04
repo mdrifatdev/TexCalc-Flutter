@@ -58,30 +58,32 @@ void main() {
     });
 
     test('category hues are brightness-aware muted editorial tones', () {
-      expect(categoryColor('spinning', true), const Color(0xFF8FA3BF));
-      expect(categoryColor('spinning', false), const Color(0xFF3B4A63));
-      expect(categoryColor('weaving', true), const Color(0xFF6FA8A0));
-      expect(categoryColor('weaving', false), const Color(0xFF2F5D57));
-      expect(categoryColor('knitting', true), const Color(0xFFD1949A));
-      expect(categoryColor('knitting', false), const Color(0xFF8A3B46));
-      expect(categoryColor('dyeing', true), const Color(0xFFD9B36A));
-      expect(categoryColor('dyeing', false), const Color(0xFF8A6414));
-      expect(categoryColor('garments', true), const Color(0xFFD08A6B));
-      expect(categoryColor('garments', false), const Color(0xFF96421F));
-      expect(categoryColor('ttqc', true), const Color(0xFF93B189));
-      expect(categoryColor('ttqc', false), const Color(0xFF4A6B43));
-      expect(categoryColor('converter', true), const Color(0xFFA8B0BE));
-      expect(categoryColor('converter', false), const Color(0xFF4B5563));
-      expect(categoryColor('finishing', true), const Color(0xFFB89AC4));
-      expect(categoryColor('finishing', false), const Color(0xFF6B3A7A));
-      expect(categoryColor('printing', true), const Color(0xFFD18A7E));
-      expect(categoryColor('printing', false), const Color(0xFF8A3324));
-      expect(categoryColor('spinning-prep', true), const Color(0xFFA9B078));
-      expect(categoryColor('spinning-prep', false), const Color(0xFF5F6B2F));
-      expect(categoryColor('weaving-prep', true), const Color(0xFF7E96C4));
-      expect(categoryColor('weaving-prep', false), const Color(0xFF2F4A7A));
-      expect(categoryColor('ie', true), const Color(0xFFD7DAE0));
-      expect(categoryColor('ie', false), const Color(0xFF1F2937));
+      // Harmonized family (2026-12-04): shared saturation/lightness band,
+      // near-duplicates spread apart. Count-label contrast verified WCAG AA.
+      expect(categoryColor('spinning', true), const Color(0xFF9099D5));
+      expect(categoryColor('spinning', false), const Color(0xFF313A77));
+      expect(categoryColor('weaving', true), const Color(0xFF90D5CC));
+      expect(categoryColor('weaving', false), const Color(0xFF2F746B));
+      expect(categoryColor('knitting', true), const Color(0xFFD590A7));
+      expect(categoryColor('knitting', false), const Color(0xFF81314C));
+      expect(categoryColor('dyeing', true), const Color(0xFFD5C090));
+      expect(categoryColor('dyeing', false), const Color(0xFF7A632E));
+      expect(categoryColor('garments', true), const Color(0xFFD5AC90));
+      expect(categoryColor('garments', false), const Color(0xFF86502D));
+      expect(categoryColor('ttqc', true), const Color(0xFF90D599));
+      expect(categoryColor('ttqc', false), const Color(0xFF396F40));
+      expect(categoryColor('converter', true), const Color(0xFFC2B5A3));
+      expect(categoryColor('converter', false), const Color(0xFF6A5E4D));
+      expect(categoryColor('finishing', true), const Color(0xFFC090D5));
+      expect(categoryColor('finishing', false), const Color(0xFF67377B));
+      expect(categoryColor('printing', true), const Color(0xFFD59092));
+      expect(categoryColor('printing', false), const Color(0xFF822B2E));
+      expect(categoryColor('spinning-prep', true), const Color(0xFFC3D590));
+      expect(categoryColor('spinning-prep', false), const Color(0xFF5F6E35));
+      expect(categoryColor('weaving-prep', true), const Color(0xFF90B0D5));
+      expect(categoryColor('weaving-prep', false), const Color(0xFF2E527A));
+      expect(categoryColor('ie', true), const Color(0xFF9990D5));
+      expect(categoryColor('ie', false), const Color(0xFF3B3371));
     });
   });
 }

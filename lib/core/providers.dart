@@ -147,8 +147,6 @@ const Color texCobalt = Color(0xFF2563EB); // cobalt fill (dark theme)
 const Color texCobaltLight = Color(0xFF1D4ED8); // cobalt fill (light theme)
 const Color texCobaltText = Color(0xFF93C5FD); // dark-theme primary (text/icons)
 const Color texCobaltDeep = Color(0xFF1E3A8A); // primaryContainer (dark)
-const Color texHeroStart = Color(0xFF1D4ED8); // hero gradient start (both themes)
-const Color texHeroEnd = Color(0xFF1E3A8A); // hero gradient end (both themes)
 const Color texVermilion = Color(0xFFB91C1C); // CTA + favourite star (both themes)
 const Color texInkBg = Color(0xFF0E1116); // dark background
 const Color texInkSurface = Color(0xFF161A21); // dark surface
@@ -340,7 +338,7 @@ ThemeData buildTheme(Brightness brightness) {
             size: 24,
           )),
       labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400,
             color: states.contains(WidgetState.selected) ? scheme.primary : scheme.onSurfaceVariant,
           )),

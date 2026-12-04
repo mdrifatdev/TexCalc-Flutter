@@ -54,20 +54,24 @@ class _HomePageState extends ConsumerState<HomePage> {
               child: const Icon(Icons.calculate, color: Colors.white, size: 22),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('TexCalc',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
-                Text(
-                  tr('appTagline', isBn),
-                  style: TextStyle(
-                      fontSize: 11,
-                      color: Theme.of(context).hintColor,
-                      fontWeight: FontWeight.w500),
-                ),
-              ],
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('TexCalc',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+                  Text(
+                    tr('appTagline', isBn),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).hintColor,
+                        fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -107,11 +111,12 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       body: IndexedStack(
         index: _tabIndex,
-        children: const [
-          _HomeTab(),
-          _SearchTab(),
-          _FavoritesTab(),
-          _HistoryTab(),
+        children: [
+          // Home gets a tab-switch callback for its quick-access cards.
+          _HomeTab(onSelectTab: (i) => setState(() => _tabIndex = i)),
+          const _SearchTab(),
+          const _FavoritesTab(),
+          const _HistoryTab(),
         ],
       ),
       // Floating pill nav dock: white (#FFFFFF) in BOTH themes, 16dp side
@@ -198,9 +203,19 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 }
 
-// ─── Home tab: hero, search, category grid ──────────────────────────────────
+// ─── Home tab: minimal dashboard + compact category grid ────────────────────
+// Restrained header (greeting + one-line subtitle, no heavy hero), a flat
+// stat strip, compact search, quick-access cards for Favorites/History
+// (live counts, tap switches tab), and the 12 categories as a compact grid
+// (3 columns on phones, 4 on wide screens). Tiles keep the Editorial Ink
+// solid tints (hue at 14% alpha, no gradients); titles are always onSurface.
+// Spacing follows the 8pt grid via ExpressiveSpacing; shapes use the
+// expressive radius scale (xxl 28 / pill); tiles enter with a staggered
+// rise on ExpressiveMotion (500ms total); opening a category uses the
+// theme's shared-axis route transition.
 class _HomeTab extends ConsumerStatefulWidget {
-  const _HomeTab();
+  const _HomeTab({required this.onSelectTab});
+  final void Function(int index) onSelectTab;
   @override
   ConsumerState<_HomeTab> createState() => _HomeTabState();
 }
@@ -213,6 +228,9 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
     final isBn = ref.watch(isBnProvider);
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final favorites = ref.watch(favoritesProvider);
+    final history = ref.watch(historyProvider);
+    final emphasized = Theme.of(context).extension<EmphasizedTextTheme>();
 
     final q = _query.trim().toLowerCase();
     // Shared with the Search tab — same matching, same results.
@@ -222,9 +240,7 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
       // Bottom padding clears the floating nav dock.
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
       children: [
-        // Editorial Ink hero: the ONLY gradient (cobalt #1D4ED8 → #1E3A8A),
-        // deep ink blue in BOTH themes, white headline, translucent chips.
-        // Counts stay live from the registry.
+        // Dashboard header: greeting + subtitle, one entrance animation.
         TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
           duration: ExpressiveMotion.entrance,
@@ -236,71 +252,49 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
               child: child,
             ),
           ),
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [texHeroStart, texHeroEnd],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: ExpressiveSpacing.sm),
+              Text(
+                tr('dashboardGreeting', isBn),
+                style: (emphasized?.headlineSmall ??
+                        const TextStyle(
+                            fontSize: 24, fontWeight: FontWeight.w700))
+                    .copyWith(height: 1.25),
               ),
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: [
-                BoxShadow(
-                  color: texHeroStart.withValues(alpha: isDark ? 0.5 : 0.3),
-                  blurRadius: 24,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('heroTitle', isBn),
-                  style: (Theme.of(context)
-                              .extension<EmphasizedTextTheme>()
-                              ?.headlineMedium ??
-                          const TextStyle(
-                              fontSize: 28, fontWeight: FontWeight.w700))
-                      .copyWith(
-                          color: Colors.white,
-                          height: 1.2,
-                          fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  tr('heroSubtitle', isBn),
-                  style: const TextStyle(
-                      fontSize: 14, color: Colors.white70, height: 1.4),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    _heroStat(Icons.calculate, '${allCalculators.length}',
-                        tr('calculators', isBn)),
-                    const SizedBox(width: 8),
-                    _heroStat(Icons.category, '${categories.length}',
-                        tr('categories', isBn)),
-                    const SizedBox(width: 8),
-                    _heroStat(Icons.wifi_off, '', isBn ? 'অফলাইন' : 'Offline'),
-                  ],
-                ),
-              ],
-            ),
+              const SizedBox(height: ExpressiveSpacing.xs),
+              Text(
+                tr('dashboardSubtitle', isBn),
+                style: TextStyle(
+                    fontSize: 14,
+                    color: scheme.onSurfaceVariant,
+                    height: 1.4),
+              ),
+              const SizedBox(height: ExpressiveSpacing.lg),
+              // Flat stat strip: live counts, no gradient, no card chrome.
+              Row(
+                children: [
+                  _statChip(
+                      Icons.calculate,
+                      '${allCalculators.length} ${tr('calculators', isBn)}',
+                      scheme),
+                  const SizedBox(width: ExpressiveSpacing.sm),
+                  _statChip(
+                      Icons.category,
+                      '${categories.length} ${tr('categories', isBn)}',
+                      scheme),
+                  const SizedBox(width: ExpressiveSpacing.sm),
+                  _statChip(Icons.wifi_off, tr('offline', isBn), scheme),
+                ],
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          '🧵 ${tr('heroNote', isBn)}',
-          style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontSize: 12,
-              fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 16),
-        // Search field with clear (X) affordance.
+        const SizedBox(height: ExpressiveSpacing.lg),
+        // Compact search field with clear (X) affordance.
         TextField(
+          key: const ValueKey('homeSearchField'),
           onChanged: (v) => setState(() => _query = v),
           style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
@@ -315,7 +309,7 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
                   ),
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: ExpressiveSpacing.lg),
         if (q.isNotEmpty) ...[
           if (searchResults.isEmpty)
             EmptyState(
@@ -326,81 +320,117 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
           else ...[
             Text('${searchResults.length} ${tr('calculators', isBn)}',
                 style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
+            const SizedBox(height: ExpressiveSpacing.lg),
             for (final c in searchResults) _calcTile(context, ref, c, isBn),
           ],
         ],
         if (q.isEmpty) ...[
+          // Quick access: Favorites / History counts, tap switches tab.
+          Row(
+            children: [
+              Expanded(
+                child: _quickCard(
+                  icon: Icons.star,
+                  accent: texVermilion,
+                  label: tr('tabFavorites', isBn),
+                  count: favorites.length,
+                  onTap: () => widget.onSelectTab(2),
+                ),
+              ),
+              const SizedBox(width: ExpressiveSpacing.sm),
+              Expanded(
+                child: _quickCard(
+                  icon: Icons.history,
+                  accent: scheme.primary,
+                  label: tr('tabHistory', isBn),
+                  count: history.length,
+                  onTap: () => widget.onSelectTab(3),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: ExpressiveSpacing.xl),
           _sectionTitle(context, tr('categories', isBn)),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.92,
-            ),
-            itemCount: categories.length,
-            itemBuilder: (context, i) {
-              final cat = categories[i];
-              final count = calculatorsForCategory(cat.id).length;
-              // Centered card (mockup B): big solid-tint icon tile, ink
-              // title in onSurface, pale blue count pill. Spring press
-              // via PressableScale.
-              return PressableScale(
-                child: Card(
-                  elevation: 0,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => context.push('/category/${cat.id}'),
-                    borderRadius: BorderRadius.circular(28),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          CategoryIconTile(categoryId: cat.id, size: 60),
-                          const SizedBox(height: 12),
-                          Text(
-                            cat.title(isBn),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: scheme.onSurface,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Compact grid: 3 columns on phones, 4 on wide screens.
+              final wide = constraints.maxWidth > 600;
+              final cols = wide ? 4 : 3;
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  crossAxisSpacing: ExpressiveSpacing.sm,
+                  mainAxisSpacing: ExpressiveSpacing.sm,
+                  childAspectRatio: wide ? 1.3 : 0.8,
+                ),
+                itemCount: categories.length,
+                itemBuilder: (context, i) {
+                  final cat = categories[i];
+                  final count = calculatorsForCategory(cat.id).length;
+                  final accent = categoryColor(cat.id, isDark);
+                  // Compact tile: small solid-tint glyph, short title in
+                  // onSurface, count in the category hue. Spring press
+                  // via PressableScale; staggered rise on entrance.
+                  return _StaggeredRise(
+                    index: i,
+                    child: PressableScale(
+                      child: Card(
+                        elevation: 0,
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => context.push('/category/${cat.id}'),
+                          borderRadius: BorderRadius.circular(
+                              ExpressiveRadius.xxl),
+                          child: Padding(
+                            padding: const EdgeInsets.all(
+                                ExpressiveSpacing.md),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                CategoryIconTile(
+                                    categoryId: cat.id, size: 44),
+                                const SizedBox(
+                                    height: ExpressiveSpacing.sm),
+                                Text(
+                                  cat.title(isBn),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    height: 1.3,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(
+                                    height: ExpressiveSpacing.xs),
+                                Text(
+                                  '$count ${tr('calculators', isBn)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: accent,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: scheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '$count ${tr('calculators', isBn)}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: scheme.onPrimaryContainer,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                },
               );
             },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: ExpressiveSpacing.xl),
           const Divider(height: 1),
-          const SizedBox(height: 16),
+          const SizedBox(height: ExpressiveSpacing.lg),
           Center(
             child: Text(
               'TexCalc • ${tr('version', isBn)}\n${tr('author', isBn)}',
@@ -413,6 +443,118 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Flat stat pill for the dashboard header strip (icon + live count text).
+Widget _statChip(IconData icon, String label, ColorScheme scheme) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            vertical: 10, horizontal: ExpressiveSpacing.sm),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 16, color: scheme.primary),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+/// Quick-access card: tinted icon, short label, live count pill. Tap
+/// switches to the matching tab (Favorites = 2, History = 3).
+Widget _quickCard({
+  required IconData icon,
+  required Color accent,
+  required String label,
+  required int count,
+  required VoidCallback onTap,
+}) =>
+    PressableScale(
+      child: Card(
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(ExpressiveRadius.xxl),
+          child: Padding(
+            padding: const EdgeInsets.all(ExpressiveSpacing.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: accent, size: 22),
+                ),
+                const SizedBox(width: ExpressiveSpacing.md),
+                Expanded(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 14)),
+                ),
+                const SizedBox(width: ExpressiveSpacing.sm),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text('$count',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: accent)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+/// Staggered rise-in for grid tiles: each tile fades + rises 12dp.
+/// 25ms stagger per index over a 500ms entrance, so the whole grid
+/// settles in ~500ms (motion-system rule) on the shared emphasized
+/// decelerate curve.
+class _StaggeredRise extends StatelessWidget {
+  const _StaggeredRise({required this.index, required this.child});
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = (index * 0.04).clamp(0.0, 0.44);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 500),
+      curve: Interval(start, 1.0, curve: ExpressiveMotion.enter),
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 12),
+          child: child,
+        ),
+      ),
+      child: child,
     );
   }
 }
@@ -551,43 +693,6 @@ class _HistoryTab extends ConsumerWidget {
 }
 
 // ─── Shared rows ────────────────────────────────────────────────────────────
-Widget _heroStat(IconData icon, String value, String label) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-        ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 16, color: Colors.white),
-                if (value.isNotEmpty) ...[
-                  const SizedBox(width: 4),
-                  Text(value,
-                      style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white)),
-                ],
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 12,
-                    color: Colors.white70,
-                    fontWeight: FontWeight.w700)),
-          ],
-        ),
-      ),
-    );
-
 Widget _sectionTitle(BuildContext context, String title) => Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -677,3 +782,4 @@ Widget _historyTile(
     ),
   );
 }
+

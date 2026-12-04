@@ -31,7 +31,7 @@ const Map<String, Map<String, String>> _t = {
     'liveHint': 'সব ইনপুট দিন — ফলাফল এখানে দেখাবে, Calculate চাপতে হবে না',
     'bidirectionalHint': 'যেকোনো একটি ফিল্ডে মান লিখুন — বাকিগুলো স্বয়ংক্রিয়ভাবে গণনা হবে',
     'calculators': 'ক্যালকুলেটর',
-    'version': 'ভার্সন 1.0.13',
+    'version': 'ভার্সন 1.0.14',
     'author': 'Md Rifat Aslam • Textile Engineer & Programmer',
     'lotSize': 'লট সাইজ (পিস)',
     'aqlLevel': 'AQL লেভেল',
@@ -51,6 +51,9 @@ const Map<String, Map<String, String>> _t = {
     'tabFavorites': 'প্রিয়',
     'tabHistory': 'ইতিহাস',
     'searchStart': 'ক্যালকুলেটরের নাম লিখে খুঁজুন',
+    'dashboardGreeting': 'স্বাগতম',
+    'dashboardSubtitle': 'আজ কী হিসাব করবেন?',
+    'offline': 'অফলাইন',
   },
   'en': {
     'appTagline': 'Textile Engineering Calculator',
@@ -81,7 +84,7 @@ const Map<String, Map<String, String>> _t = {
     'liveHint': 'Enter all inputs — results appear here, no need to tap Calculate',
     'bidirectionalHint': 'Type in any field — the rest are calculated automatically',
     'calculators': 'calculators',
-    'version': 'Version 1.0.13',
+    'version': 'Version 1.0.14',
     'author': 'Md Rifat Aslam • Textile Engineer & Programmer',
     'lotSize': 'Lot Size (pcs)',
     'aqlLevel': 'AQL Level',
@@ -101,6 +104,9 @@ const Map<String, Map<String, String>> _t = {
     'tabFavorites': 'Favourites',
     'tabHistory': 'History',
     'searchStart': 'Type a calculator name to search',
+    'dashboardGreeting': 'Welcome',
+    'dashboardSubtitle': 'What shall we calculate today?',
+    'offline': 'Offline',
   },
 };
 

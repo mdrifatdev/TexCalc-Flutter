@@ -111,9 +111,10 @@ class _HomePageState extends ConsumerState<HomePage>
     }
   }
 
-  /// Shared 48×48 tonal container for the AppBar actions — the language
-  /// button, the theme button and the feedback menu use the SAME style
-  /// and size (48px tap targets, UX audit).
+  /// Shared 48×48 tonal container for the AppBar action — a single ⋮ menu
+  /// button (round 3: three buttons — language, theme, menu — ate the
+  /// space and truncated the subtitle, so dark mode + language live
+  /// INSIDE the menu now and only the ⋮ stays outside).
   Widget _tonalAction({required Widget child}) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
@@ -139,6 +140,7 @@ class _HomePageState extends ConsumerState<HomePage>
     // so the padding recomputes (and rebuilds) when the system inset
     // changes — the missing piece in v1.0.15.
     final bottomPadding = _bottomPadding(context);
+    final bg = Theme.of(context).scaffoldBackgroundColor;
 
     return Scaffold(
       // Content scrolls underneath the floating nav dock.
@@ -173,14 +175,23 @@ class _HomePageState extends ConsumerState<HomePage>
                           TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
                   // Tagline at 13 w700 onSurface — bigger, bolder, higher
                   // contrast (was 12 w600 onSurfaceVariant, too faint).
-                  Text(
-                    tr('appTagline', isBn),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 13,
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w700),
+                  // FittedBox (scaleDown): the short "টেক্সটাইল
+                  // ক্যালকুলেটর" fits a real phone at full 13px, but the
+                  // tagline can NEVER truncate — on very narrow screens
+                  // (or wide fallback fonts) it scales down slightly
+                  // instead of ellipsising. Same pattern as the stat chip.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tr('appTagline', isBn),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ],
               ),
@@ -188,48 +199,12 @@ class _HomePageState extends ConsumerState<HomePage>
           ],
         ),
         actions: [
-          // Language + theme + feedback: SAME 48×48 tonal style and size.
-          _tonalAction(
-            child: TextButton(
-              onPressed: () => ref.read(localeProvider.notifier).toggle(prefs),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-              child: Text(isBn ? 'EN' : 'বাং',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: scheme.primary)),
-            ),
-          ),
-          _tonalAction(
-            child: IconButton(
-              tooltip: isBn ? 'থিম' : 'Theme',
-              style: IconButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () =>
-                  ref.read(themeModeProvider.notifier).toggle(prefs),
-              icon: Icon(
-                themeMode == ThemeMode.dark
-                    ? Icons.light_mode
-                    : Icons.dark_mode,
-                color: scheme.primary,
-                size: 22,
-              ),
-            ),
-          ),
-          // Feedback / report-an-error: opens the mail app with a
-          // prefilled mail to the developer (mdrifatdevs@gmail.com).
+          // ONE button outside: the ⋮ menu. Language (বাংলা/English),
+          // dark mode and feedback all live inside it, so the subtitle
+          // ("টেক্সটাইল ইঞ্জিনিয়ারিং ক্যালকুলেটর") has room to breathe.
           _tonalAction(
             child: PopupMenuButton<String>(
-              tooltip: tr('feedback', isBn),
+              tooltip: tr('menu', isBn),
               icon: Icon(Icons.more_vert, color: scheme.primary, size: 22),
               style: IconButton.styleFrom(
                 minimumSize: const Size(48, 48),
@@ -238,19 +213,57 @@ class _HomePageState extends ConsumerState<HomePage>
                     borderRadius: BorderRadius.circular(12)),
               ),
               onSelected: (value) {
-                if (value == 'feedback') {
+                if (value == 'lang-bn') {
+                  ref
+                      .read(localeProvider.notifier)
+                      .setLocale(const Locale('bn'), prefs);
+                } else if (value == 'lang-en') {
+                  ref
+                      .read(localeProvider.notifier)
+                      .setLocale(const Locale('en'), prefs);
+                } else if (value == 'theme') {
+                  ref.read(themeModeProvider.notifier).toggle(prefs);
+                } else if (value == 'feedback') {
                   openFeedback(context, isBn: isBn);
                 }
               },
               itemBuilder: (context) => [
                 PopupMenuItem<String>(
+                  value: 'lang-bn',
+                  child: _menuRow(
+                    icon: Icons.language,
+                    label: 'বাংলা',
+                    checked: isBn,
+                    scheme: scheme,
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'lang-en',
+                  child: _menuRow(
+                    icon: Icons.language,
+                    label: 'English',
+                    checked: !isBn,
+                    scheme: scheme,
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'theme',
+                  child: _menuRow(
+                    icon: themeMode == ThemeMode.dark
+                        ? Icons.light_mode
+                        : Icons.dark_mode,
+                    label: tr('darkMode', isBn),
+                    checked: themeMode == ThemeMode.dark,
+                    scheme: scheme,
+                  ),
+                ),
+                PopupMenuItem<String>(
                   value: 'feedback',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.feedback_outlined, size: 20),
-                      const SizedBox(width: 12),
-                      Text(tr('feedback', isBn)),
-                    ],
+                  child: _menuRow(
+                    icon: Icons.feedback_outlined,
+                    label: tr('feedback', isBn),
+                    checked: false,
+                    scheme: scheme,
                   ),
                 ),
               ],
@@ -259,13 +272,46 @@ class _HomePageState extends ConsumerState<HomePage>
           const SizedBox(width: 8),
         ],
       ),
-      body: IndexedStack(
-        index: _tabIndex,
+      body: Stack(
         children: [
-          _HomeTab(bottomPadding: bottomPadding),
-          _SearchTab(bottomPadding: bottomPadding, isActive: _tabIndex == 1),
-          _FavoritesTab(bottomPadding: bottomPadding),
-          _HistoryTab(bottomPadding: bottomPadding),
+          IndexedStack(
+            index: _tabIndex,
+            children: [
+              _HomeTab(bottomPadding: bottomPadding),
+              _SearchTab(
+                  bottomPadding: bottomPadding, isActive: _tabIndex == 1),
+              _FavoritesTab(bottomPadding: bottomPadding),
+              _HistoryTab(bottomPadding: bottomPadding),
+            ],
+          ),
+          // Bottom fade scrim behind the floating dock (round 3): content
+          // scrolling under the dock fades into the scaffold background
+          // instead of clashing with the white pill (e.g. the "কনভার্টার"
+          // card half-hidden behind the nav). IgnorePointer so taps pass
+          // through; the opaque dock itself paints above this.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 150,
+            child: IgnorePointer(
+              child: Container(
+                key: const ValueKey('dockScrim'),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      bg.withValues(alpha: 0),
+                      bg.withValues(alpha: 0.85),
+                      bg,
+                    ],
+                    stops: const [0.0, 0.6, 1.0],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
       // Floating pill nav dock: white (#FFFFFF) in BOTH themes, 16dp side
@@ -355,14 +401,39 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 }
 
+/// One row of the AppBar ⋮ menu: leading icon, label, and a check mark
+/// when the option is the current one (language / dark mode). The empty
+/// SizedBox keeps unchecked rows aligned with checked ones.
+Widget _menuRow({
+  required IconData icon,
+  required String label,
+  required bool checked,
+  required ColorScheme scheme,
+}) {
+  return Row(
+    children: [
+      Icon(icon, size: 20, color: scheme.onSurface),
+      const SizedBox(width: 12),
+      Text(label),
+      const Spacer(),
+      if (checked)
+        Icon(Icons.check, size: 18, color: scheme.primary)
+      else
+        const SizedBox(width: 18),
+    ],
+  );
+}
+
 // ─── Home tab: minimal dashboard + compact category grid ────────────────────
 // Restrained header (greeting + one-line subtitle, 24dp gap above the
-// greeting, no heavy hero), a flat stat strip (live counts in full, plus a
-// small green "অফলাইনে কাজ করে" badge), compact search with a category
-// filter, a Popular calculators section (recently used first, curated
-// fallback so it is never empty) with a "সব দেখুন" link that scrolls to
-// the categories, and the 12 categories as a compact grid (3 columns on
-// phones, 4 on wide screens, 12dp gutters, 56dp solid-tint glyphs).
+// greeting, no heavy hero), a flat stat strip (one row: "৬৩ ক্যালকুলেটর"
+// in full + a small green "অফলাইনে কাজ করে" badge; the "১২ বিভাগসমূহ"
+// chip was dropped in round 3 — the categories are visible just below),
+// compact search with a category filter, a Popular calculators section
+// (recently used first, curated fallback so it is never empty) with a
+// "সব দেখুন" link beside its heading that scrolls to the categories, and
+// the 12 categories as a compact grid (3 columns on phones, 4 on wide
+// screens, 12dp gutters, 56dp solid-tint glyphs).
 // Tiles keep the Editorial Ink solid tints (harmonized hue family at 14%
 // alpha, no gradients); titles are always onSurface, counts in the
 // category hue (WCAG AA verified). Spacing follows the 8pt grid via
@@ -463,29 +534,26 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
                     ?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: ExpressiveSpacing.md),
-              // Flat stat strip: live counts in FULL ("৬৩ ক্যালকুলেটর",
-              // "১২ বিভাগসমূহ" — the short labels still read abbreviated).
+              // Flat stat strip: just the "৬৩ ক্যালকুলেটর" chip, full
+              // width to itself. The "১২ বিভাগসমূহ" chip was dropped
+              // (round 3) — the categories are visible just below anyway.
+              // The offline badge is NOT in this row: measured widths
+              // (chip ≈210dp + badge ≈201dp = 418dp) cannot fit one row
+              // on a 360dp phone (328dp) without truncating the badge, so
+              // it sits below the search bar instead (the user's other
+              // offered spot).
               Row(
                 children: [
-                  _statChip(
-                      Icons.calculate,
-                      '${allCalculators.length} ${tr('calculators', isBn)}',
-                      scheme),
-                  const SizedBox(width: ExpressiveSpacing.sm),
-                  _statChip(
-                      Icons.category,
-                      '${categories.length} ${tr('categories', isBn)}',
-                      scheme),
+                  // Flexible bounds the chip: its inner Row has a
+                  // Flexible/FittedBox that needs bounded constraints.
+                  // The pill spans the row, content centered.
+                  Flexible(
+                    child: _statChip(
+                        Icons.calculate,
+                        '${allCalculators.length} ${tr('calculators', isBn)}',
+                        scheme),
+                  ),
                 ],
-              ),
-              // Small "works offline" badge on its own line under the
-              // chips: the wording says the app WORKS offline, not that
-              // it is offline. It sits here (not in the chip row) because
-              // all three labels in one row truncate on 360dp phones.
-              const SizedBox(height: ExpressiveSpacing.sm),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: _offlineBadge(context, isBn),
               ),
             ],
           ),
@@ -519,6 +587,15 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
             categoryId: _filterCategory!,
             onClear: () => setState(() => _filterCategory = null),
           ),
+        // Offline badge, tight under the search bar (round 3): the
+        // full-width row (328dp at 360dp) fits its ~201dp easily, so the
+        // text never truncates. It scrolls with the list and shows while
+        // browsing and while searching.
+        const SizedBox(height: ExpressiveSpacing.sm),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _offlineBadge(context, isBn),
+        ),
         const SizedBox(height: ExpressiveSpacing.lg),
         if (showResults) ...[
           if (searchResults.isEmpty)
@@ -530,24 +607,25 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
           else ...[
             Text('${searchResults.length} ${tr('calculators', isBn)}',
                 style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: ExpressiveSpacing.lg),
+            const SizedBox(height: ExpressiveSpacing.sm),
             for (final c in searchResults) _calcTile(context, ref, c, isBn),
           ],
         ],
         if (!showResults) ...[
           // Popular calculators: recently used first, curated fallback.
-          _sectionTitle(context, tr('popular', isBn)),
-          for (final c in popular) _calcTile(context, ref, c, isBn),
-          // "সব দেখুন" — scrolls down to the categories section.
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
+          // "সব দেখুন" sits BESIDE the heading on the right (round 3) —
+          // it used to sit below the list.
+          _sectionTitle(
+            context,
+            tr('popular', isBn),
+            trailing: TextButton.icon(
               style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
               onPressed: _scrollToCategories,
               icon: const Icon(Icons.arrow_downward, size: 18),
               label: Text(tr('seeAll', isBn)),
             ),
           ),
+          for (final c in popular) _calcTile(context, ref, c, isBn),
           const SizedBox(height: ExpressiveSpacing.md),
           KeyedSubtree(
             key: _categoriesKey,
@@ -815,7 +893,7 @@ Widget _offlineBadge(BuildContext context, bool isBn) {
   final green =
       isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
   return Container(
-    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
     decoration: BoxDecoration(
       color: green.withValues(alpha: 0.10),
       borderRadius: BorderRadius.circular(999),
@@ -823,7 +901,7 @@ Widget _offlineBadge(BuildContext context, bool isBn) {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.check_circle, size: 14, color: green),
+        Icon(Icons.check_circle, size: 12, color: green),
         const SizedBox(width: 4),
         // Flexible + ellipsis: at very large font sizes (2.0x) the
         // Bangla text is wider than the screen — it truncates instead
@@ -845,32 +923,32 @@ Widget _offlineBadge(BuildContext context, bool isBn) {
 /// Flat stat pill for the dashboard header strip (icon + live count text).
 /// The full label must fit, never truncate: the text is wrapped in a
 /// FittedBox (scaleDown), so it stays 12px when it fits (real phones) and
-/// scales down only when the Bangla label is wider than the half-width
-/// chip (narrow phones, wide fallback fonts). No ellipsis anywhere.
-Widget _statChip(IconData icon, String label, ColorScheme scheme) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-            vertical: 10, horizontal: ExpressiveSpacing.sm),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 16, color: scheme.primary),
-            const SizedBox(width: 6),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(label,
-                    softWrap: false,
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.bold)),
-              ),
+/// scales down only when the Bangla label is wider than the chip (narrow
+/// phones, wide fallback fonts). No ellipsis anywhere. The caller wraps it
+/// in a Flexible so the inner Flexible/FittedBox gets bounded constraints.
+Widget _statChip(IconData icon, String label, ColorScheme scheme) =>
+    Container(
+      padding: const EdgeInsets.symmetric(
+          vertical: 10, horizontal: ExpressiveSpacing.sm),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 16, color: scheme.primary),
+          const SizedBox(width: 6),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label,
+                  softWrap: false,
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.bold)),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
 
@@ -1082,25 +1160,53 @@ class _HistoryTab extends ConsumerWidget {
 
 // ─── Shared rows ────────────────────────────────────────────────────────────
 // Section headings share one style (titleLarge 20 w700) and one accent:
-// a 28dp cobalt underline — the same accent on every section.
-Widget _sectionTitle(BuildContext context, String title) => Padding(
+// a 28dp cobalt underline — the same accent on every section. An
+// optional [trailing] action (e.g. the Popular "সব দেখুন" link) sits
+// beside the heading on the right, vertically centred with it.
+Widget _sectionTitle(BuildContext context, String title,
+        {Widget? trailing}) =>
+    Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Container(
-            width: 28,
-            height: 3,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(2),
+      child: trailing == null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Container(
+                  width: 28,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: 28,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                trailing,
+              ],
             ),
-          ),
-        ],
-      ),
     );
 
 Widget _calcTile(BuildContext context, WidgetRef ref, CalcDef c, bool isBn) {
@@ -1113,22 +1219,25 @@ Widget _calcTile(BuildContext context, WidgetRef ref, CalcDef c, bool isBn) {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         leading: CategoryIconTile(categoryId: c.category, size: 44),
-        // 12dp breathing room between the title text and the star.
+        // 16dp breathing room between the title text and the star (was
+        // 12dp — the two-line "ফ্যাব্রিক কনসাম্পশন ও মার্কার" title sat
+        // too close to it).
         title: Padding(
-          padding: const EdgeInsets.only(right: 12),
+          padding: const EdgeInsets.only(right: 16),
           child: Text(c.title(isBn),
               style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
         subtitle:
             Text(categories.firstWhere((k) => k.id == c.category).title(isBn)),
-        // Star: at least a 48×48 tap target, 26dp icon. Favorited is a
-        // SOLID cobalt star; unfavorited is an outline star in
-        // onSurfaceVariant (explicit colour — the old default was faint).
+        // Star: at least a 48×48 tap target, 26dp icon. BOTH states are
+        // SOLID filled stars (round 3 — the thin outline read as faint):
+        // favourited is solid cobalt, unfavourited is a filled mid-tone
+        // (onSurfaceVariant), so the two states are clearly different.
         trailing: IconButton(
           tooltip: isBn ? 'প্রিয়' : 'Favourite',
           style: IconButton.styleFrom(
               minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
-          icon: Icon(isFav ? Icons.star : Icons.star_border,
+          icon: Icon(Icons.star,
               size: 26,
               color: isFav ? scheme.primary : scheme.onSurfaceVariant),
           onPressed: () {

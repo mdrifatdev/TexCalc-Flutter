@@ -138,6 +138,19 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// The glyph itself is a DARKER shade of the category hue (round 3: the
+/// 14% tint backgrounds looked dull grey-purple/grey-green, so the glyph
+/// is darkened by 0.10 lightness and enlarged to read clearly). Count
+/// labels keep the plain categoryColor (WCAG AA verified vs the card
+/// surface); glyph contrast vs the blended tint is verified in
+/// theme_test.dart (≥3:1, non-text requirement).
+Color categoryGlyphColor(String id, bool isDark) {
+  final hsl = HSLColor.fromColor(categoryColor(id, isDark));
+  return hsl
+      .withLightness((hsl.lightness - 0.10).clamp(0.0, 1.0))
+      .toColor();
+}
+
 /// Solid-tint icon tile for categories and calculator rows.
 /// Editorial Ink system: flat tint (glyph colour at 14% alpha over the
 /// surface) with the category hue as the glyph — no gradient (mockup B).
@@ -157,7 +170,10 @@ class CategoryIconTile extends StatelessWidget {
         color: accent.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
-      child: Icon(categoryIcon(categoryId), color: accent, size: size * 0.55),
+      // Glyph is 0.65 of the tile (was 0.55 — too small and faint) in the
+      // darker glyph shade.
+      child: Icon(categoryIcon(categoryId),
+          color: categoryGlyphColor(categoryId, isDark), size: size * 0.65),
     );
   }
 }

@@ -3,7 +3,7 @@
 
 const Map<String, Map<String, String>> _t = {
   'bn': {
-    'appTagline': 'টেক্সটাইল ইঞ্জিনিয়ারিং ক্যালকুলেটর',
+    'appTagline': 'টেক্সটাইল ক্যালকুলেটর',
     'categories': 'বিভাগসমূহ',
     'searchHint': 'ক্যালকুলেটর খুঁজুন…',
     'noResults': 'কোনো ফলাফল পাওয়া যায়নি',
@@ -30,7 +30,7 @@ const Map<String, Map<String, String>> _t = {
     'liveHint': 'সব ইনপুট দিন — ফলাফল এখানে দেখাবে, Calculate চাপতে হবে না',
     'bidirectionalHint': 'যেকোনো একটি ফিল্ডে মান লিখুন — বাকিগুলো স্বয়ংক্রিয়ভাবে গণনা হবে',
     'calculators': 'ক্যালকুলেটর',
-    'version': 'ভার্সন 1.0.17',
+    'version': 'ভার্সন 1.0.18',
     'author': 'Md Rifat Aslam • Textile Engineer & Programmer',
     'lotSize': 'লট সাইজ (পিস)',
     'aqlLevel': 'AQL লেভেল',
@@ -63,6 +63,8 @@ const Map<String, Map<String, String>> _t = {
         'এই মান দিয়ে হিসাব করা যাবে না — ০ দিয়ে ভাগ বা ভুল মান দেখুন',
     'offlineMsg': 'TexCalc ইন্টারনেট ছাড়াই চলে — কারখানার ফ্লোরেও ব্যবহার করুন',
     'feedback': 'ফিডব্যাক দিন',
+    'darkMode': 'ডার্ক মোড',
+    'menu': 'মেনু',
     'reportError': 'ভুল রিপোর্ট করুন',
     'feedbackNoMail':
         'মেইল অ্যাপ খোলা যায়নি — mdrifatdevs@gmail.com-এ লিখুন',
@@ -78,7 +80,7 @@ const Map<String, Map<String, String>> _t = {
     'introBody3': 'সার্চ দিয়ে দ্রুত খুঁজুন, তারকা দিয়ে প্রিয় করুন, ইতিহাস থেকে আবার খুলুন।',
   },
   'en': {
-    'appTagline': 'Textile Engineering Calculator',
+    'appTagline': 'Textile Calculator',
     'categories': 'Categories',
     'searchHint': 'Search calculators…',
     'noResults': 'No results found',
@@ -105,7 +107,7 @@ const Map<String, Map<String, String>> _t = {
     'liveHint': 'Enter all inputs — results appear here, no need to tap Calculate',
     'bidirectionalHint': 'Type in any field — the rest are calculated automatically',
     'calculators': 'calculators',
-    'version': 'Version 1.0.17',
+    'version': 'Version 1.0.18',
     'author': 'Md Rifat Aslam • Textile Engineer & Programmer',
     'lotSize': 'Lot Size (pcs)',
     'aqlLevel': 'AQL Level',
@@ -139,6 +141,8 @@ const Map<String, Map<String, String>> _t = {
     'offlineMsg':
         'TexCalc works without internet — use it anywhere on the factory floor',
     'feedback': 'Give feedback',
+    'darkMode': 'Dark mode',
+    'menu': 'Menu',
     'reportError': 'Report an error',
     'feedbackNoMail':
         'Could not open the mail app — write to mdrifatdevs@gmail.com',

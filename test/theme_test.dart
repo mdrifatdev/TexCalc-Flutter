@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:expressive_m3/expressive_m3.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,6 +86,67 @@ void main() {
       expect(categoryColor('weaving-prep', false), const Color(0xFF2E527A));
       expect(categoryColor('ie', true), const Color(0xFF9990D5));
       expect(categoryColor('ie', false), const Color(0xFF3B3371));
+    });
+
+    test('darkened glyphs keep 3:1 contrast vs their tint, labels keep AA',
+        () {
+      // Round 3: the glyph is categoryGlyphColor (accent darkened by
+      // 0.10 lightness) at 0.65 of the tile, on the accent at 14% alpha
+      // blended over the card surface (surfaceContainerLow). Glyphs are
+      // non-text UI (3:1 required); count labels are text (4.5:1, AA).
+      const ids = [
+        'spinning',
+        'weaving',
+        'knitting',
+        'dyeing',
+        'garments',
+        'ttqc',
+        'converter',
+        'finishing',
+        'printing',
+        'spinning-prep',
+        'weaving-prep',
+        'ie',
+      ];
+      double luminance(Color c) {
+        double channel(double v) =>
+            v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4)
+                as double;
+        final r = channel(c.r);
+        final g = channel(c.g);
+        final b = channel(c.b);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+
+      double contrast(Color a, Color b) {
+        final la = luminance(a);
+        final lb = luminance(b);
+        return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+      }
+
+      Color blend(Color fg, double alpha, Color bg) {
+        int mix(double f, double b) =>
+            (f * alpha + b * (1 - alpha)).round();
+        return Color.fromARGB(255, mix(fg.r * 255, bg.r * 255),
+            mix(fg.g * 255, bg.g * 255), mix(fg.b * 255, bg.b * 255));
+      }
+
+      for (final isDark in [true, false]) {
+        final surface = isDark
+            ? const Color(0xFF12161D)
+            : const Color(0xFFF0EDE6);
+        for (final id in ids) {
+          final accent = categoryColor(id, isDark);
+          final tint = blend(accent, 0.14, surface);
+          final glyphRatio =
+              contrast(categoryGlyphColor(id, isDark), tint);
+          expect(glyphRatio, greaterThanOrEqualTo(3.0),
+              reason: '$id glyph contrast in ${isDark ? 'dark' : 'light'}');
+          final labelRatio = contrast(accent, surface);
+          expect(labelRatio, greaterThanOrEqualTo(4.5),
+              reason: '$id count-label contrast in ${isDark ? 'dark' : 'light'}');
+        }
+      }
     });
   });
 }

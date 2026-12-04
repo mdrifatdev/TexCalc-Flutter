@@ -348,10 +348,18 @@ void main() {
     testWidgets('favourite star gives snackbar feedback without crashing',
         (tester) async {
       await pumpCalc(tester, 'sp-strength');
-      await tester.tap(find.byIcon(Icons.star_border));
+      // Both star states are solid Icons.star now (round 3): unfavourited
+      // is a filled mid-tone star, favourited is solid cobalt.
+      final star = find.byIcon(Icons.star);
+      expect(star, findsOneWidget);
+      expect(tester.widget<Icon>(star).color,
+          buildTheme(Brightness.dark).colorScheme.onSurfaceVariant);
+      await tester.tap(star);
       await tester.pumpAndSettle();
       expect(find.text('প্রিয়তে যোগ হয়েছে'), findsOneWidget);
       expect(find.byIcon(Icons.star), findsOneWidget);
+      expect(tester.widget<Icon>(find.byIcon(Icons.star)).color,
+          buildTheme(Brightness.dark).colorScheme.primary);
     });
   });
 

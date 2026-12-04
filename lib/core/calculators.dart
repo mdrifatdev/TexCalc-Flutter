@@ -1504,5 +1504,25 @@ CalcDef? findCalculator(String id) {
   return null;
 }
 
+/// Live auto-calculation: parses the raw input strings and runs
+/// [def.compute], or returns null when any required input is missing or
+/// invalid. The calculator page calls this on every input change so
+/// results appear as the user types — it never throws and never returns
+/// stale results, so a cleared or half-typed field simply clears the
+/// result strip instead of crashing or showing outdated numbers.
+List<CalcResult>? tryCompute(CalcDef def, Map<String, String> raw) {
+  final values = <String, double>{};
+  for (final input in def.inputs) {
+    final parsed = double.tryParse((raw[input.key] ?? '').trim());
+    if (parsed == null) return null;
+    values[input.key] = parsed;
+  }
+  try {
+    return def.compute(values, {});
+  } catch (_) {
+    return null;
+  }
+}
+
 List<CalcDef> calculatorsForCategory(String categoryId) =>
     allCalculators.where((c) => c.category == categoryId).toList();

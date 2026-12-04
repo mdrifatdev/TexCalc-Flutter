@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expressive_m3/expressive_m3.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,9 +27,29 @@ class CalculatorPage extends ConsumerStatefulWidget {
 class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   final Map<String, TextEditingController> _controllers = {};
   List<CalcResult>? _results;
+  // Live auto-calculation: every keystroke (or clear) schedules a
+  // debounced recompute so results appear as the user types.
+  Timer? _liveTimer;
+  CalcDef? _liveDef;
+
+  @override
+  void initState() {
+    super.initState();
+    // Calculators whose inputs ship with defaults show their results
+    // immediately — no Calculate tap needed on first open.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final def = findCalculator(widget.calcId);
+      if (def != null && def.special.isEmpty) {
+        _liveDef = def;
+        _runLive();
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _liveTimer?.cancel();
     for (final c in _controllers.values) {
       c.dispose();
     }
@@ -35,13 +57,38 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   }
 
   TextEditingController _controllerFor(CalcInput input) =>
-      _controllers.putIfAbsent(
-        input.key,
-        () => TextEditingController(
+      _controllers.putIfAbsent(input.key, () {
+        final c = TextEditingController(
             text: input.defaultValue == null
                 ? ''
-                : _trimNum(input.defaultValue!)),
-      );
+                : _trimNum(input.defaultValue!));
+        // A controller listener (not onChanged) also fires when the text
+        // is set programmatically — Reset and the field's clear (X) button
+        // — so live results stay in sync in every case.
+        c.addListener(_scheduleLive);
+        return c;
+      });
+
+  /// Debounced live recompute (~250 ms): typing feels instant, but a
+  /// fast typist only triggers one calculation per pause.
+  void _scheduleLive() {
+    _liveTimer?.cancel();
+    _liveTimer = Timer(const Duration(milliseconds: 250), _runLive);
+  }
+
+  /// Silent live recompute: valid inputs → fresh results; missing or
+  /// invalid input → results clear (the hint shows instead). Never
+  /// touches history and never shows a snackbar — that stays the
+  /// Calculate button's job, so typing does not spam history.
+  void _runLive() {
+    final def = _liveDef;
+    if (def == null || !mounted) return;
+    final results = tryCompute(def, {
+      for (final input in def.inputs) input.key: _controllerFor(input).text,
+    });
+    if (!mounted) return;
+    setState(() => _results = results);
+  }
 
   static String _trimNum(double v) {
     final s = v.toStringAsFixed(4);
@@ -49,19 +96,23 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   }
 
   void _calculate(CalcDef def, bool isBn) {
-    final values = <String, double>{};
-    for (final input in def.inputs) {
-      final parsed = double.tryParse(_controllerFor(input).text.trim());
-      if (parsed == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('${input.label(isBn)}: ${tr('enterValue', isBn)}')),
-        );
-        return;
+    final results = tryCompute(def, {
+      for (final input in def.inputs) input.key: _controllerFor(input).text,
+    });
+    if (results == null) {
+      // Invalid/missing input: point at the first one, as before.
+      for (final input in def.inputs) {
+        if (double.tryParse(_controllerFor(input).text.trim()) == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+                content:
+                    Text('${input.label(isBn)}: ${tr('enterValue', isBn)}')),
+          );
+          return;
+        }
       }
-      values[input.key] = parsed;
+      return;
     }
-    final results = def.compute(values, {});
     setState(() => _results = results);
     final prefs = ref.read(sharedPrefsProvider);
     ref.read(historyProvider.notifier).add(
@@ -121,6 +172,8 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     if (def.special == 'count') return const CountConverterPage();
     if (def.special == 'aql') return const AqlPage();
     if (def.special == 'unit') return const UnitConverterPage();
+    // The generic page's live calculation targets this definition.
+    _liveDef = def;
 
     final prefs = ref.read(sharedPrefsProvider);
     final isFav = ref.watch(favoritesProvider).contains(def.id);
@@ -211,6 +264,15 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                         SnackBar(content: Text(tr('copied', isBn)))),
                     onShare: () => _shareResults(def, isBn),
                   ),
+                ] else ...[
+                  // Guidance state: results appear here live once every
+                  // input has a valid value.
+                  const SizedBox(height: 8),
+                  Text(
+                    tr('liveHint', isBn),
+                    style: TextStyle(
+                        color: Theme.of(context).hintColor, fontSize: 13),
+                  ),
                 ],
               ],
             ),
@@ -248,6 +310,9 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                                   : _trimNum(input.defaultValue!);
                         }
                       });
+                      // Resetting the texts fires the live listeners, but
+                      // recompute immediately so defaults show at once.
+                      _runLive();
                     },
                     child: Text(tr('reset', isBn)),
                   ),
@@ -404,16 +469,36 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   AqlResult? _result;
 
   @override
+  void initState() {
+    super.initState();
+    // Defaults (lot 1000, AQL 2.5, G2) show their result immediately —
+    // live, like the generic page.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _recompute();
+    });
+  }
+
+  @override
   void dispose() {
     _lot.dispose();
     _defects.dispose();
     super.dispose();
   }
 
-  void _calculate(bool isBn) {
+  /// Silent live recompute: no history, no snackbar — typing or changing
+  /// a dropdown updates the sample/accept/reject numbers on the spot.
+  /// An unparseable lot size clears the result instead of crashing.
+  void _recompute() {
     final lot = int.tryParse(_lot.text.trim());
-    if (lot == null) return;
+    if (lot == null) {
+      if (_result != null) setState(() => _result = null);
+      return;
+    }
     setState(() => _result = getAqlResult(lot, _aql, _level));
+  }
+
+  void _calculate(bool isBn) {
+    _recompute();
     if (_result != null) {
       final prefs = ref.read(sharedPrefsProvider);
       ref.read(historyProvider.notifier).add(
@@ -421,7 +506,7 @@ class _AqlPageState extends ConsumerState<AqlPage> {
               calcId: 'tt-aql',
               title: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
               summary:
-                  'Lot $lot • AQL $_aql • Sample ${_result!.sample} • Ac ${_result!.accept} / Re ${_result!.reject}',
+                  'Lot ${_lot.text.trim()} • AQL $_aql • Sample ${_result!.sample} • Ac ${_result!.accept} / Re ${_result!.reject}',
               at: DateTime.now(),
             ),
             prefs,
@@ -442,7 +527,10 @@ class _AqlPageState extends ConsumerState<AqlPage> {
           const FormulaBox(
               text: 'ISO 2859-1 — General Inspection Level II (G2) default'),
           const SizedBox(height: 16),
-          NumField(label: tr('lotSize', isBn), controller: _lot),
+          NumField(
+              label: tr('lotSize', isBn),
+              controller: _lot,
+              onChanged: (_) => _recompute()),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             initialValue: _aql,
@@ -450,7 +538,10 @@ class _AqlPageState extends ConsumerState<AqlPage> {
             items: ['1.0', '1.5', '2.5', '4.0']
                 .map((v) => DropdownMenuItem(value: v, child: Text(v)))
                 .toList(),
-            onChanged: (v) => setState(() => _aql = v!),
+            onChanged: (v) {
+              _aql = v!;
+              _recompute();
+            },
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
@@ -459,7 +550,10 @@ class _AqlPageState extends ConsumerState<AqlPage> {
             items: ['G1', 'G2', 'G3']
                 .map((v) => DropdownMenuItem(value: v, child: Text(v)))
                 .toList(),
-            onChanged: (v) => setState(() => _level = v!),
+            onChanged: (v) {
+              _level = v!;
+              _recompute();
+            },
           ),
           const SizedBox(height: 10),
           NumField(label: tr('defectsFound', isBn), controller: _defects),

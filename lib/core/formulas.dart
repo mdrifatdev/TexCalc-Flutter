@@ -86,6 +86,30 @@ class SpinningFormulas {
   static double yarnDiameterMm(double ne) => 0.907 / math.sqrt(ne);
   static double neFromDiameterMm(double diameterMm) => math.pow(0.907 / diameterMm, 2).toDouble();
 
+  // Traveller speed (Bracker short-staple manual, Rieter):
+  // v (m/s) = pi x ring diameter (mm) x spindle rpm / 60000.
+  // The traveller runs slightly slower than the spindle, so this is its
+  // upper figure. Steel travellers are limited to ~35-45 m/s; above
+  // ~45 m/s wear and end-breaks rise sharply.
+  // Worked check: 42 mm ring at 18,000 rpm -> 39.58 m/s (Bracker/Rieter
+  // tables quote 39.6 m/s); at a 40 m/s planning limit the same ring
+  // allows at most 18,189 rpm.
+  static double travelerSpeedMs(double spindleRpm, double ringDiaMm) =>
+      math.pi * ringDiaMm * spindleRpm / 60000;
+  static double travelerSpeedMMin(double spindleRpm, double ringDiaMm) =>
+      math.pi * ringDiaMm * spindleRpm / 1000;
+  static double maxSpindleRpm(double ringDiaMm, double limitMs) =>
+      limitMs * 60000 / (math.pi * ringDiaMm);
+
+  // Yarn costing (standard spinning-mill cost sheet): cotton cost per kg
+  // of yarn = cotton price / realisation, realisation = 1 - waste%;
+  // then add conversion (manufacturing) cost and overhead per kg.
+  static double cottonCostInYarn(double cottonPricePerKg, double wastePct) =>
+      cottonPricePerKg / (1 - wastePct / 100);
+  static double yarnCostPerKg(double cottonPricePerKg, double wastePct,
+          double conversionPerKg, double overheadPerKg) =>
+      cottonCostInYarn(cottonPricePerKg, wastePct) + conversionPerKg + overheadPerKg;
+
   // Quality
   static double blendRatioPct(double fiberA, double total) => (fiberA / total) * 100;
   static double yarnRealisationPct(double output, double input) => (output / input) * 100;
@@ -225,6 +249,14 @@ class DyeingFormulas {
   static double auxiliaryKg(double owfPct, double fabricKg) => fabricKg * owfPct / 100;
 
   static double dyeQuantityKg(double dyeOwf, double fabricKg) => fabricKg * dyeOwf / 100;
+  // Dye & chemical cost: dye qty = fabric x OWF% / 100 (kg); chemical
+  // qty = dose (g/L) x bath volume (L) / 1000 (kg), bath = fabric kg x LR.
+  static double dyeCostTotal(double fabricKg, double owfPct, double dyePricePerKg) =>
+      dyeQuantityKg(owfPct, fabricKg) * dyePricePerKg;
+  static double chemQtyKg(double doseGL, double lr, double fabricKg) =>
+      doseGL * lr * fabricKg / 1000;
+  static double chemCostTotal(double doseGL, double lr, double fabricKg, double chemPricePerKg) =>
+      chemQtyKg(doseGL, lr, fabricKg) * chemPricePerKg;
   static double scouringBath(double fabricKg, double scourConc, double lr) => fabricKg * lr * scourConc;
   static ({double dye1, double dye2}) stripedRecalc(double dye1Pct, double dye2Pct, double totalFabric) =>
       (dye1: totalFabric * dye1Pct / 100, dye2: totalFabric * dye2Pct / 100);
@@ -269,6 +301,37 @@ class GarmentsFormulas {
   static double rejectionPct(double rejected, double total) => (rejected / total) * 100;
   static double wip(double input, double output) => input - output;
   static double cmCalculation(double sam, double minuteRate) => sam * minuteRate;
+
+  // Sewing thread consumption (Coats Thread Consumption Guide):
+  // thread per garment = seam length x stitch factor x (SPI / 12)
+  // x (1 + waste%). Factors are metres of thread per metre of seam
+  // (planning figures, quoted near 12-18 SPI): 301 lockstitch 2.5,
+  // 401 chainstitch 4.0-5.5, 504 3-thread overlock 14,
+  // 514 4-thread overlock 18, 406 coverstitch 20.
+  // The SPI term pro-rates the factor for stitch density (12 SPI baseline).
+  static double threadNetPerGarmentM(double seamM, double factor, double spi) =>
+      seamM * factor * (spi / 12);
+  static double threadPerGarmentM(double seamM, double factor, double spi, double wastePct) =>
+      threadNetPerGarmentM(seamM, factor, spi) * (1 + wastePct / 100);
+  // Thread weight: tex = grams per 1000 m, so grams = metres x tex / 1000.
+  static double threadWeightG(double totalM, double tex) => totalM * tex / 1000;
+  // Cones to buy: round up to whole cones.
+  static double conesRequired(double totalM, double coneLengthM) =>
+      (totalM / coneLengthM).ceilToDouble();
+
+  // Fabric cost build-up: yarn + process costs, then overhead and profit.
+  // Cost per metre converts via the fabric weight: 1 m at GSM g/m^2 and
+  // width W m weighs GSM x W grams = GSM x W / 1000 kg.
+  static double fabricCostBasePerKg(
+          double yarnCost, double processCost, double dyeingCost, double finishingCost) =>
+      yarnCost + processCost + dyeingCost + finishingCost;
+  static double fabricCostPerKg(double yarnCost, double processCost, double dyeingCost,
+          double finishingCost, double overheadPct, double profitPct) =>
+      fabricCostBasePerKg(yarnCost, processCost, dyeingCost, finishingCost) *
+          (1 + overheadPct / 100) *
+          (1 + profitPct / 100);
+  static double fabricCostPerMeter(double costPerKg, double gsm, double widthM) =>
+      costPerKg * gsm * widthM / 1000;
 }
 
 // ─── TTQC ───────────────────────────────────────────────────────────────────

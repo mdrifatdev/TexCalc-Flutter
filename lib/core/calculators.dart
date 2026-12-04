@@ -198,6 +198,46 @@ final List<CalcDef> allCalculators = [
       r('কাউন্ট (Ne)', 'Count (Ne)', SpinningFormulas.neFromDiameterMm(v['dia']!)),
     ],
   ),
+  CalcDef(
+    id: 'sp-traveler', category: 'spinning',
+    titleBn: 'ট্র্যাভেলার স্পিড', titleEn: 'Traveler Speed',
+    formulaBn: 'Speed (m/s) = π × Ring Dia (mm) × RPM / 60,000  •  m/min = π × Dia × RPM / 1000',
+    formulaEn: 'Speed (m/s) = π × Ring Dia (mm) × RPM / 60,000  •  m/min = π × Dia × RPM / 1000',
+    inputs: const [
+      CalcInput(key: 'rpm', labelBn: 'স্পিন্ডল গতি (RPM)', labelEn: 'Spindle Speed (RPM)', defaultValue: 18000),
+      CalcInput(key: 'ringDia', labelBn: 'রিং ডায়ামিটার (mm)', labelEn: 'Ring Diameter (mm)', defaultValue: 42),
+    ],
+    compute: (v, _) {
+      final ms = SpinningFormulas.travelerSpeedMs(v['rpm']!, v['ringDia']!);
+      return [
+        r('ট্র্যাভেলার স্পিড (মিটার/মিনিট)', 'Traveler Speed (m/min)',
+            SpinningFormulas.travelerSpeedMMin(v['rpm']!, v['ringDia']!), 'm/min', 0),
+        r('ট্র্যাভেলার স্পিড (মিটার/সেকেন্ড)', 'Traveler Speed (m/s)', ms, 'm/s'),
+        r('সর্বোচ্চ RPM (40 m/s সীমায়)', 'Max RPM (at 40 m/s limit)',
+            SpinningFormulas.maxSpindleRpm(v['ringDia']!, 40), 'rpm', 0),
+        rt('সতর্কতা', 'Verdict',
+            ms <= 45 ? 'Safe (≤ 45 m/s)' : 'Over limit — reduce RPM or ring size'),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'sp-yarn-cost', category: 'spinning',
+    titleBn: 'সুতার কস্টিং', titleEn: 'Yarn Costing',
+    formulaBn: 'Yarn Cost/kg = Cotton Price / (1 − Waste%) + Conversion + Overhead',
+    formulaEn: 'Yarn Cost/kg = Cotton Price / (1 − Waste%) + Conversion + Overhead',
+    inputs: const [
+      CalcInput(key: 'cotton', labelBn: 'কটন দাম (প্রতি কেজি)', labelEn: 'Cotton Price (per kg)', defaultValue: 200),
+      CalcInput(key: 'waste', labelBn: 'ওয়েস্ট (%)', labelEn: 'Waste (%)', defaultValue: 8),
+      CalcInput(key: 'conversion', labelBn: 'কনভার্সন কস্ট (প্রতি কেজি)', labelEn: 'Conversion Cost (per kg)', defaultValue: 40),
+      CalcInput(key: 'overhead', labelBn: 'ওভারহেড (প্রতি কেজি)', labelEn: 'Overhead (per kg)', defaultValue: 10),
+    ],
+    compute: (v, _) => [
+      r('সুতায় কটন কস্ট (প্রতি কেজি)', 'Cotton Cost in Yarn (per kg)',
+          SpinningFormulas.cottonCostInYarn(v['cotton']!, v['waste']!)),
+      r('সুতার কস্ট (প্রতি কেজি)', 'Yarn Cost (per kg)',
+          SpinningFormulas.yarnCostPerKg(v['cotton']!, v['waste']!, v['conversion']!, v['overhead']!)),
+    ],
+  ),
 
   // ── Weaving ──────────────────────────────────────────────────────────────
   CalcDef(
@@ -538,6 +578,34 @@ final List<CalcDef> allCalculators = [
           DyeingFormulas.fixationPct(v['dyed']!, v['washed']!), '%'),
     ],
   ),
+  CalcDef(
+    id: 'dy-cost', category: 'dyeing',
+    titleBn: 'ডাই ও কেমিক্যাল কস্ট', titleEn: 'Dye & Chemical Cost',
+    formulaBn: 'Dye (kg) = Fabric × OWF% / 100  •  Chem (kg) = Dose (g/L) × LR × Fabric / 1000',
+    formulaEn: 'Dye (kg) = Fabric × OWF% / 100  •  Chem (kg) = Dose (g/L) × LR × Fabric / 1000',
+    inputs: const [
+      CalcInput(key: 'fabric', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
+      CalcInput(key: 'owf', labelBn: 'ডাই OWF (%)', labelEn: 'Dye OWF (%)', defaultValue: 2),
+      CalcInput(key: 'dyePrice', labelBn: 'ডাই দাম (প্রতি কেজি)', labelEn: 'Dye Price (per kg)', defaultValue: 800),
+      CalcInput(key: 'dose', labelBn: 'কেমিক্যাল ডোজ (g/L)', labelEn: 'Chemical Dose (g/L)', defaultValue: 60),
+      CalcInput(key: 'lr', labelBn: 'লিকার রেশিও', labelEn: 'Liquor Ratio', defaultValue: 10),
+      CalcInput(key: 'chemPrice', labelBn: 'কেমিক্যাল দাম (প্রতি কেজি)', labelEn: 'Chemical Price (per kg)', defaultValue: 50),
+    ],
+    compute: (v, _) {
+      final dyeKg = DyeingFormulas.dyeQuantityKg(v['owf']!, v['fabric']!);
+      final dyeCost = DyeingFormulas.dyeCostTotal(v['fabric']!, v['owf']!, v['dyePrice']!);
+      final chemKg = DyeingFormulas.chemQtyKg(v['dose']!, v['lr']!, v['fabric']!);
+      final chemCost = DyeingFormulas.chemCostTotal(v['dose']!, v['lr']!, v['fabric']!, v['chemPrice']!);
+      return [
+        r('ডাই লাগবে (কেজি)', 'Dye Required (kg)', dyeKg, 'kg'),
+        r('ডাই কস্ট', 'Dye Cost', dyeCost),
+        r('কেমিক্যাল লাগবে (কেজি)', 'Chemical Required (kg)', chemKg, 'kg'),
+        r('কেমিক্যাল কস্ট', 'Chemical Cost', chemCost),
+        r('মোট কস্ট', 'Total Cost', dyeCost + chemCost),
+        r('কস্ট (প্রতি কেজি কাপড়)', 'Cost (per kg fabric)', (dyeCost + chemCost) / v['fabric']!),
+      ];
+    },
+  ),
 
   // ── Garments ─────────────────────────────────────────────────────────────
   CalcDef(
@@ -657,6 +725,63 @@ final List<CalcDef> allCalculators = [
       r('উপস্থিতি (%)', 'Attendance (%)',
           GarmentsFormulas.attendancePct(v['present']!, v['total']!), '%'),
     ],
+  ),
+  CalcDef(
+    id: 'gm-thread', category: 'garments',
+    titleBn: 'সেলাই সুতার খরচ', titleEn: 'Sewing Thread Consumption',
+    formulaBn: 'Thread (m) = Seam (m) × Factor × (SPI/12) × (1 + Waste%)  •  301: 2.5, 401: 4–5.5, 504: 14, 514: 18',
+    formulaEn: 'Thread (m) = Seam (m) × Factor × (SPI/12) × (1 + Waste%)  •  301: 2.5, 401: 4–5.5, 504: 14, 514: 18',
+    inputs: const [
+      CalcInput(key: 'seam', labelBn: 'সিম লেংথ (মিটার)', labelEn: 'Seam Length (m)', defaultValue: 5),
+      CalcInput(key: 'factor', labelBn: 'স্টিচ ফ্যাক্টর (× সিম)', labelEn: 'Stitch Factor (× seam)', defaultValue: 2.5),
+      CalcInput(key: 'spi', labelBn: 'SPI', labelEn: 'SPI', defaultValue: 12),
+      CalcInput(key: 'waste', labelBn: 'ওয়েস্ট (%)', labelEn: 'Wastage (%)', defaultValue: 15),
+      CalcInput(key: 'qty', labelBn: 'অর্ডার পরিমাণ (পিস)', labelEn: 'Order Quantity (pcs)', defaultValue: 1000),
+      CalcInput(key: 'tex', labelBn: 'সুতার Tex', labelEn: 'Thread Tex', defaultValue: 30),
+      CalcInput(key: 'cone', labelBn: 'কোন লেংথ (মিটার)', labelEn: 'Cone Length (m)', defaultValue: 5000),
+    ],
+    compute: (v, _) {
+      final net = GarmentsFormulas.threadNetPerGarmentM(v['seam']!, v['factor']!, v['spi']!);
+      final perPc = GarmentsFormulas.threadPerGarmentM(v['seam']!, v['factor']!, v['spi']!, v['waste']!);
+      final total = perPc * v['qty']!;
+      return [
+        r('নিট সুতা/পিস (মিটার)', 'Net Thread per Piece (m)', net, 'm'),
+        r('সুতা/পিস (ওয়েস্টসহ, মিটার)', 'Thread per Piece with Waste (m)', perPc, 'm'),
+        r('মোট সুতা (মিটার)', 'Total Thread (m)', total, 'm', 0),
+        r('সুতার ওজন (গ্রাম)', 'Thread Weight (g)',
+            GarmentsFormulas.threadWeightG(total, v['tex']!), 'g'),
+        r('কোন লাগবে', 'Cones Required',
+            GarmentsFormulas.conesRequired(total, v['cone']!), '', 0),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'gm-fabric-cost', category: 'garments',
+    titleBn: 'ফ্যাব্রিক কস্টিং', titleEn: 'Fabric Costing',
+    formulaBn: 'Cost/kg = (Yarn + Process + Dyeing + Finishing) × (1 + OH%) × (1 + Profit%)  •  Cost/m = Cost/kg × GSM × Width / 1000',
+    formulaEn: 'Cost/kg = (Yarn + Process + Dyeing + Finishing) × (1 + OH%) × (1 + Profit%)  •  Cost/m = Cost/kg × GSM × Width / 1000',
+    inputs: const [
+      CalcInput(key: 'yarnCost', labelBn: 'সুতার কস্ট (প্রতি কেজি)', labelEn: 'Yarn Cost (per kg)', defaultValue: 250),
+      CalcInput(key: 'process', labelBn: 'নিটিং/উইভিং কস্ট (প্রতি কেজি)', labelEn: 'Knitting/Weaving Cost (per kg)', defaultValue: 40),
+      CalcInput(key: 'dyeing', labelBn: 'ডাইং কস্ট (প্রতি কেজি)', labelEn: 'Dyeing Cost (per kg)', defaultValue: 60),
+      CalcInput(key: 'finishing', labelBn: 'ফিনিশিং কস্ট (প্রতি কেজি)', labelEn: 'Finishing Cost (per kg)', defaultValue: 20),
+      CalcInput(key: 'overhead', labelBn: 'ওভারহেড (%)', labelEn: 'Overhead (%)', defaultValue: 10),
+      CalcInput(key: 'profit', labelBn: 'প্রফিট (%)', labelEn: 'Profit (%)', defaultValue: 10),
+      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', defaultValue: 180),
+      CalcInput(key: 'width', labelBn: 'প্রস্থ (মিটার)', labelEn: 'Width (m)', defaultValue: 1.5),
+    ],
+    compute: (v, _) {
+      final base = GarmentsFormulas.fabricCostBasePerKg(
+          v['yarnCost']!, v['process']!, v['dyeing']!, v['finishing']!);
+      final perKg = GarmentsFormulas.fabricCostPerKg(v['yarnCost']!, v['process']!,
+          v['dyeing']!, v['finishing']!, v['overhead']!, v['profit']!);
+      return [
+        r('বেস কস্ট (প্রতি কেজি)', 'Base Cost (per kg)', base),
+        r('ফ্যাব্রিক কস্ট (প্রতি কেজি)', 'Fabric Cost (per kg)', perKg),
+        r('ফ্যাব্রিক কস্ট (প্রতি মিটার)', 'Fabric Cost (per meter)',
+            GarmentsFormulas.fabricCostPerMeter(perKg, v['gsm']!, v['width']!)),
+      ];
+    },
   ),
 
   // ── TTQC ─────────────────────────────────────────────────────────────────

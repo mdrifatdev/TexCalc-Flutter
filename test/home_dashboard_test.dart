@@ -1,10 +1,12 @@
 // Widget tests for the minimal dashboard Home tab after the 2026-12-04
-// design-feedback round: 16dp header gap, two short stat chips (no
-// Offline chip, no truncation), Popular calculators (recently used first,
-// curated fallback), compact category grid (12dp gutters, 56dp glyphs),
-// measured bottom padding so the last grid row clears the floating dock,
-// and the category filter on the search field. The floating white nav dock
-// itself is covered by nav_bar_test.dart.
+// design-feedback rounds: 24dp header gap, 22px greeting, full stat-chip
+// text ("৬৩ ক্যালকুলেটর", "১২ বিভাগসমূহ") plus the small "অফলাইনে কাজ
+// করে" badge, Popular calculators (recently used first, curated fallback)
+// with a "সব দেখুন" link that scrolls to the categories, compact category
+// grid (12dp gutters, 56dp glyphs), bottom padding that clears the
+// floating dock even with a 48dp 3-button system nav inset, a 48×48 solid
+// cobalt favourite star, and the category filter on the search field. The
+// floating white nav dock itself is covered by nav_bar_test.dart.
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -25,11 +27,19 @@ void main() {
     Size size = const Size(390, 844),
     Brightness brightness = Brightness.dark,
     Map<String, Object> mockPrefs = const {},
+    double bottomInset = 0,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    if (bottomInset > 0) {
+      // Simulate a 3-button system navigation bar (e.g. Galaxy A05).
+      tester.view.padding = FakeViewPadding(bottom: bottomInset);
+      tester.view.viewPadding = FakeViewPadding(bottom: bottomInset);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+    }
     SharedPreferences.setMockInitialValues(mockPrefs);
     final prefs = await SharedPreferences.getInstance();
     // Mirror main(): load persisted state before the first frame.
@@ -88,15 +98,20 @@ void main() {
   }
 
   group('minimal dashboard home tab', () {
-    testWidgets('header has a 16dp gap and a readable tagline',
+    testWidgets('header has a 24dp gap, a 22px greeting and a readable tagline',
         (tester) async {
       await pumpHome(tester);
       final list = tester.widget<ListView>(find.byType(ListView).first);
-      expect((list.padding as EdgeInsets).top, 16);
+      expect((list.padding as EdgeInsets).top, 24);
       final tagline = tester.widget<Text>(
           find.text('টেক্সটাইল ইঞ্জিনিয়ারিং ক্যালকুলেটর'));
-      expect(tagline.style?.fontSize, 12);
-      expect(tagline.style?.fontWeight, FontWeight.w600);
+      expect(tagline.style?.fontSize, 13);
+      expect(tagline.style?.fontWeight, FontWeight.w700);
+      expect(tagline.style?.color,
+          buildTheme(Brightness.dark).colorScheme.onSurface);
+      final greeting =
+          tester.widget<Text>(find.text('স্বাগতম'));
+      expect(greeting.style?.fontSize, 22);
     });
 
     testWidgets('AppBar language and theme actions share one 40x40 style',
@@ -114,21 +129,49 @@ void main() {
 
     for (final brightness in [Brightness.dark, Brightness.light]) {
       testWidgets(
-          'stat chips show full short text, no truncation, no Offline chip ($brightness)',
+          'stat chips show full text, no truncation, plus the offline badge ($brightness)',
           (tester) async {
         await pumpHome(tester, brightness: brightness);
         expect(find.text('স্বাগতম'), findsOneWidget);
         expect(find.text('আজ কী হিসাব করবেন?'), findsOneWidget);
-        expect(find.text('63 ক্যালকু.'), findsOneWidget);
-        expect(find.text('12 বিভাগ'), findsOneWidget);
+        expect(find.text('63 ক্যালকুলেটর'), findsOneWidget);
+        expect(find.text('12 বিভাগসমূহ'), findsOneWidget);
+        expect(find.text('অফলাইনে কাজ করে'), findsOneWidget);
         expect(find.text('অফলাইন'), findsNothing);
-        for (final label in ['63 ক্যালকু.', '12 বিভাগ']) {
-          final para = tester.renderObject<RenderParagraph>(find.text(label));
-          expect(para.didExceedMaxLines, isFalse,
-              reason: '$label must not truncate in $brightness');
+        // The chip labels scale down (FittedBox) if they cannot fit —
+        // assert the RENDERED box fits inside its half-width chip
+        // (chip = (390 - 32 padding - 8 gap) / 2 = 175; minus icon 16,
+        // gap 6 and chip padding 16 leaves 137 for the text). Note the
+        // Text itself lays out at its natural width — the FittedBox is
+        // what scales it, so measure the FittedBox.
+        for (final label in ['63 ক্যালকুলেটর', '12 বিভাগসমূহ']) {
+          final box = find.ancestor(
+              of: find.text(label), matching: find.byType(FittedBox));
+          expect(tester.getSize(box).width, lessThanOrEqualTo(137.5),
+              reason: '$label must fit its chip in $brightness');
         }
+        final badgePara =
+            tester.renderObject<RenderParagraph>(find.text('অফলাইনে কাজ করে'));
+        expect(badgePara.didExceedMaxLines, isFalse,
+            reason: 'offline badge must not truncate in $brightness');
       });
     }
+
+    testWidgets('stat chips do not truncate on a narrow 360dp phone',
+        (tester) async {
+      await pumpHome(tester, size: const Size(360, 800));
+      // Chip = (360 - 32 - 8) / 2 = 160; text space = 160 - 38 = 122.
+      for (final label in ['63 ক্যালকুলেটর', '12 বিভাগসমূহ']) {
+        final box = find.ancestor(
+            of: find.text(label), matching: find.byType(FittedBox));
+        expect(tester.getSize(box).width, lessThanOrEqualTo(122.5),
+            reason: '$label must fit its chip at 360dp');
+      }
+      final badgePara =
+          tester.renderObject<RenderParagraph>(find.text('অফলাইনে কাজ করে'));
+      expect(badgePara.didExceedMaxLines, isFalse,
+          reason: 'offline badge must not truncate at 360dp');
+    });
 
     testWidgets('quick-access cards are gone; Popular section is present',
         (tester) async {
@@ -231,6 +274,69 @@ void main() {
               .getBottomRight(find.textContaining('Md Rifat Aslam'))
               .dy,
           lessThan(dockTop));
+    });
+
+    testWidgets(
+        'last grid row and footer stay clear of the dock with a 48dp 3-button nav inset',
+        (tester) async {
+      await pumpHome(tester, bottomInset: 48);
+      // Scroll to the very bottom of the Home list.
+      await tester.dragUntilVisible(
+        find.textContaining('Md Rifat Aslam'),
+        find.byType(ListView).first,
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      final dockTop = tester.getTopLeft(dockFinder()).dy;
+      expect(tester.getBottomRight(find.text('আই.ই.')).dy,
+          lessThan(dockTop));
+      expect(
+          tester
+              .getBottomRight(find.textContaining('Md Rifat Aslam'))
+              .dy,
+          lessThan(dockTop));
+      // Padding = max(measured 146, computed 80+16+48) + 20 = 166.
+      // (The measured dock is 146, not the nominal 144: the NavigationBar
+      // renders 80dp, but its own SafeArea keeps a 2dp sliver of the
+      // system inset — the max() floor absorbs such geometry surprises.)
+      final list = tester.widget<ListView>(find.byType(ListView).first);
+      expect((list.padding as EdgeInsets).bottom,
+          greaterThanOrEqualTo(164));
+    });
+
+    testWidgets('popular star has a 48x48 tap target and turns solid cobalt',
+        (tester) async {
+      await pumpHome(tester);
+      final starButton = find.byTooltip('প্রিয়').first;
+      final size = tester.getSize(starButton);
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+      await tester.tap(starButton);
+      await tester.pumpAndSettle();
+      // Exactly one solid star now: the favorited Popular tile (the nav
+      // Favorites destination is unselected, so it shows the outline).
+      expect(find.byIcon(Icons.star), findsOneWidget);
+      final icon = tester.widget<Icon>(find.byIcon(Icons.star));
+      expect(icon.size, 26);
+      expect(icon.color,
+          buildTheme(Brightness.dark).colorScheme.primary);
+    });
+
+    testWidgets('"সব দেখুন" scrolls the Home list to the categories section',
+        (tester) async {
+      await pumpHome(tester);
+      expect(find.text('সব দেখুন'), findsOneWidget);
+      // The link sits below the fold (after the Popular tiles) — bring it
+      // into view before tapping, or the tap lands on the dock.
+      await tester.ensureVisible(find.text('সব দেখুন'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('সব দেখুন'));
+      await tester.pumpAndSettle();
+      // The categories section (heading + grid) is now in view.
+      expect(find.byType(GridView), findsOneWidget);
+      final headingTop = tester.getTopLeft(find.text('বিভাগসমূহ')).dy;
+      expect(headingTop, greaterThanOrEqualTo(0));
+      expect(headingTop, lessThan(844));
     });
 
     testWidgets('home search filters inline and clearing restores the grid',

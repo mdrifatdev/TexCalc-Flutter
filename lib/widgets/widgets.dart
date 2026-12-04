@@ -43,9 +43,13 @@ IconData categoryIcon(String id) {
 /// lightness band (light: S≈0.4, L≈0.33; dark: S≈0.45, L≈0.70) so no
 /// colour looks muddy or clashing, and near-duplicates were spread apart
 /// (spinning indigo vs weaving-prep azure vs converter warm stone; rose vs
-/// red vs orange). Count-label contrast verified WCAG AA (4.5:1+): the
-/// weakest is weaving light at 5.48:1, the darkest dark hue at 6.07:1;
-/// glyph icons sit at 4.5:1+ against their 14% tint (3:1 required).
+/// red vs orange). Round 2: the faintest hues (converter stone, dyeing
+/// amber, garments brown, spinning-prep olive) were darkened in light mode
+/// and made warmer/more saturated in dark mode so the small glyphs read
+/// clearly. Count-label contrast verified WCAG AA (4.5:1+) vs the card
+/// surface (surfaceContainerLow): weakest is weaving light at 4.69:1,
+/// weakest dark is ie at 6.31:1; glyph icons sit at 3.9:1+ against their
+/// 14% tint (3:1 required).
 Color categoryColor(String id, bool isDark) {
   switch (id) {
     case 'spinning': // indigo
@@ -54,20 +58,20 @@ Color categoryColor(String id, bool isDark) {
       return isDark ? const Color(0xFF90D5CC) : const Color(0xFF2F746B);
     case 'knitting': // rose
       return isDark ? const Color(0xFFD590A7) : const Color(0xFF81314C);
-    case 'dyeing': // amber
-      return isDark ? const Color(0xFFD5C090) : const Color(0xFF7A632E);
-    case 'garments': // burnt orange
-      return isDark ? const Color(0xFFD5AC90) : const Color(0xFF86502D);
+    case 'dyeing': // amber (darkened/saturated — was faint)
+      return isDark ? const Color(0xFFDDC07C) : const Color(0xFF6A5426);
+    case 'garments': // burnt orange (darkened/saturated — was faint)
+      return isDark ? const Color(0xFFDEAC7C) : const Color(0xFF7A4524);
     case 'ttqc': // forest green
       return isDark ? const Color(0xFF90D599) : const Color(0xFF396F40);
-    case 'converter': // warm stone (low saturation, not flat grey)
-      return isDark ? const Color(0xFFC2B5A3) : const Color(0xFF6A5E4D);
+    case 'converter': // warm stone (darkened/saturated — was faint grey)
+      return isDark ? const Color(0xFFD3BE9C) : const Color(0xFF5B4F3E);
     case 'finishing': // violet
       return isDark ? const Color(0xFFC090D5) : const Color(0xFF67377B);
     case 'printing': // brick red
       return isDark ? const Color(0xFFD59092) : const Color(0xFF822B2E);
-    case 'spinning-prep': // olive
-      return isDark ? const Color(0xFFC3D590) : const Color(0xFF5F6E35);
+    case 'spinning-prep': // olive (darkened in light mode — was faint)
+      return isDark ? const Color(0xFFC3D590) : const Color(0xFF55622D);
     case 'weaving-prep': // azure
       return isDark ? const Color(0xFF90B0D5) : const Color(0xFF2E527A);
     case 'ie': // deep violet-blue

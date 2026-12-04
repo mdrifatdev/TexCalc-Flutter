@@ -187,10 +187,16 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       appBar: AppBar(
         title: Text(def.title(isBn)),
         actions: [
+          // Star: at least a 48×48 tap target, 26dp icon. Favorited is a
+          // SOLID cobalt star; unfavorited is an outline star in
+          // onSurfaceVariant (same language as the Home tiles).
           IconButton(
             tooltip: isBn ? 'প্রিয়' : 'Favourite',
+            style: IconButton.styleFrom(
+                minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
             icon: Icon(isFav ? Icons.star : Icons.star_border,
-                color: isFav ? texVermilion : null),
+                size: 26,
+                color: isFav ? scheme.primary : scheme.onSurfaceVariant),
             onPressed: () {
               ref.read(favoritesProvider.notifier).toggle(def.id, prefs);
               showFavoriteSnackBar(context, isBn, !isFav);

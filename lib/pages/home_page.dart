@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:expressive_m3/expressive_m3.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,8 +13,8 @@ import '../widgets/widgets.dart';
 /// Home type scale — ONE system for Bangla + English (Sora renders Latin,
 /// Bangla falls back to the system Bengali font):
 ///   app title    titleLarge 20 w700            (AppBar 'TexCalc')
-///   tagline      12 w600 onSurfaceVariant
-///   greeting     headlineSmall (Emphasized) 24 w700
+///   tagline      13 w700 onSurface
+///   greeting     headlineSmall (Emphasized) 22 w700
 ///   subtitle     bodyMedium 14 onSurfaceVariant
 ///   section      titleLarge 20 w700 + cobalt underline accent
 ///   chip label   labelMedium 12 w700
@@ -22,18 +24,26 @@ import '../widgets/widgets.dart';
 ///   footer       bodySmall 12 hintColor
 ///
 /// Bottom padding is MEASURED from the real floating dock (GlobalKey on
-/// the SafeArea + post-frame measure): padding = dock height + 24dp
-/// clearance, so the last grid row never hides under the dock — even on
-/// devices with a large gesture-navigation inset. Fallback 144dp
-/// (80 bar + 16 margin + ~24 inset + 24 clearance) until the first
-/// measure lands.
+/// the SafeArea + post-frame measure) AND floored by the live system
+/// inset: padding = max(measured dock, 80 bar + 16 margin + system
+/// bottom inset) + 20dp clearance, so the last grid row never hides under
+/// the dock — on gesture-nav AND 3-button-nav devices. The v1.0.15 fix
+/// (measured + 24dp) still failed on a 3-button phone because the first
+/// measurement can land before Android delivers the real inset, and this
+/// state never depended on MediaQuery, so no re-measure ever fired: the
+/// padding stayed stale-small while the dock grew. The MediaQuery floor
+/// in build() (which rebuilds when insets change) plus a
+/// WidgetsBindingObserver re-measure on didChangeMetrics make the padding
+/// reactive. Fallback 144dp (80 bar + 16 margin + ~24 inset + 24
+/// clearance) until the first measure lands.
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
   @override
   ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends ConsumerState<HomePage> {
+class _HomePageState extends ConsumerState<HomePage>
+    with WidgetsBindingObserver {
   int _tabIndex = 0;
 
   /// Measured height of the floating dock (bar + margins + safe-area
@@ -42,12 +52,32 @@ class _HomePageState extends ConsumerState<HomePage> {
   final _dockKey = GlobalKey();
   double _dockHeight = 120;
 
-  /// Content clearance below the dock: measured dock height + 24dp.
-  double get _bottomPadding => _dockHeight + 24;
+  /// Content clearance below the dock: the larger of the measured dock
+  /// and the dock geometry computed from the live system inset, plus
+  /// 20dp clearance (the user's prescription: nav height + 16–20px).
+  double _bottomPadding(BuildContext context) {
+    final systemBottom = MediaQuery.paddingOf(context).bottom;
+    final dockGeometry = 80.0 + 16.0 + systemBottom;
+    return math.max(_dockHeight, dockGeometry) + 20;
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureDock());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    // Orientation / system-nav changes alter the dock's real height —
+    // re-measure after the frame settles.
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureDock());
   }
 
@@ -87,7 +117,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     final themeMode = ref.watch(themeModeProvider);
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bottomPadding = _bottomPadding;
+    // MediaQuery.paddingOf registers this state as a MediaQuery dependent,
+    // so the padding recomputes (and rebuilds) when the system inset
+    // changes — the missing piece in v1.0.15.
+    final bottomPadding = _bottomPadding(context);
 
     return Scaffold(
       // Content scrolls underneath the floating nav dock.
@@ -120,16 +153,16 @@ class _HomePageState extends ConsumerState<HomePage> {
                   const Text('TexCalc',
                       style:
                           TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
-                  // Tagline at 12 w600 onSurfaceVariant — readable in
-                  // both themes (was 11 w500 hintColor, too faint).
+                  // Tagline at 13 w700 onSurface — bigger, bolder, higher
+                  // contrast (was 12 w600 onSurfaceVariant, too faint).
                   Text(
                     tr('appTagline', isBn),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600),
+                        fontSize: 13,
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
@@ -274,19 +307,22 @@ class _HomePageState extends ConsumerState<HomePage> {
 }
 
 // ─── Home tab: minimal dashboard + compact category grid ────────────────────
-// Restrained header (greeting + one-line subtitle, 16dp gap above the
-// greeting, no heavy hero), a flat two-chip stat strip (live counts, short
-// labels, never truncated — the Offline chip was removed), compact search
-// with a category filter, a Popular calculators section (recently used
-// first, curated fallback so it is never empty), and the 12 categories as
-// a compact grid (3 columns on phones, 4 on wide screens, 12dp gutters,
-// 56dp solid-tint glyphs). Tiles keep the Editorial Ink solid tints
-// (harmonized hue family at 14% alpha, no gradients); titles are always
-// onSurface, counts in the category hue (WCAG AA verified). Spacing
-// follows the 8pt grid via ExpressiveSpacing; shapes use the expressive
-// radius scale (xxl 28 / pill); tiles enter with a staggered rise on
-// ExpressiveMotion (500ms total); opening a category uses the theme's
-// shared-axis route transition.
+// Restrained header (greeting + one-line subtitle, 24dp gap above the
+// greeting, no heavy hero), a flat stat strip (live counts in full, plus a
+// small green "অফলাইনে কাজ করে" badge), compact search with a category
+// filter, a Popular calculators section (recently used first, curated
+// fallback so it is never empty) with a "সব দেখুন" link that scrolls to
+// the categories, and the 12 categories as a compact grid (3 columns on
+// phones, 4 on wide screens, 12dp gutters, 56dp solid-tint glyphs).
+// Tiles keep the Editorial Ink solid tints (harmonized hue family at 14%
+// alpha, no gradients); titles are always onSurface, counts in the
+// category hue (WCAG AA verified). Spacing follows the 8pt grid via
+// ExpressiveSpacing; shapes use the expressive radius scale (xxl 28 /
+// pill); tiles enter with a staggered rise on ExpressiveMotion (500ms
+// total); opening a category uses the theme's shared-axis route
+// transition. Bottom padding clears the floating dock: max(measured dock,
+// 80 bar + 16 margin + live system inset) + 20dp, reactive to inset
+// changes (see HomePage._bottomPadding).
 class _HomeTab extends ConsumerStatefulWidget {
   const _HomeTab({required this.bottomPadding});
   final double bottomPadding;
@@ -298,10 +334,25 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
   String _query = '';
   String? _filterCategory;
   final _queryController = TextEditingController();
+  final _scrollController = ScrollController();
+  final _categoriesKey = GlobalKey();
+
+  /// "সব দেখুন" scrolls the Home list down to the "বিভাগসমূহ" section.
+  void _scrollToCategories() {
+    final ctx = _categoriesKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
 
   @override
   void dispose() {
     _queryController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -324,11 +375,15 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
         popularCalculators(history.map((h) => h.calcId).toList());
 
     return ListView(
-      // 16dp gap above the greeting; bottom padding is the measured dock
-      // height + 24dp clearance, so the last row never hides under it.
-      padding: EdgeInsets.fromLTRB(16, 16, 16, widget.bottomPadding),
+      controller: _scrollController,
+      // 24dp gap above the greeting (16dp + 8dp more — the greeting sat
+      // too close to the AppBar); bottom padding is the measured dock
+      // height floored by the live system inset + 20dp clearance, so the
+      // last row never hides under it.
+      padding: EdgeInsets.fromLTRB(16, 24, 16, widget.bottomPadding),
       children: [
         // Dashboard header: greeting + subtitle, one entrance animation.
+        // Tightened: 22px greeting and md gaps so Popular sits closer.
         TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
           duration: ExpressiveMotion.entrance,
@@ -348,7 +403,7 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
                 style: (emphasized?.headlineSmall ??
                         const TextStyle(
                             fontSize: 24, fontWeight: FontWeight.w700))
-                    .copyWith(height: 1.25),
+                    .copyWith(height: 1.25, fontSize: 22),
               ),
               const SizedBox(height: ExpressiveSpacing.xs),
               Text(
@@ -358,26 +413,35 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
                     .bodyMedium
                     ?.copyWith(color: scheme.onSurfaceVariant),
               ),
-              const SizedBox(height: ExpressiveSpacing.lg),
-              // Flat stat strip: live counts, short labels, no truncation.
-              // (The Offline chip was removed — it read as "no connection".)
+              const SizedBox(height: ExpressiveSpacing.md),
+              // Flat stat strip: live counts in FULL ("৬৩ ক্যালকুলেটর",
+              // "১২ বিভাগসমূহ" — the short labels still read abbreviated).
               Row(
                 children: [
                   _statChip(
                       Icons.calculate,
-                      '${allCalculators.length} ${tr('calcShort', isBn)}',
+                      '${allCalculators.length} ${tr('calculators', isBn)}',
                       scheme),
                   const SizedBox(width: ExpressiveSpacing.sm),
                   _statChip(
                       Icons.category,
-                      '${categories.length} ${tr('catShort', isBn)}',
+                      '${categories.length} ${tr('categories', isBn)}',
                       scheme),
                 ],
+              ),
+              // Small "works offline" badge on its own line under the
+              // chips: the wording says the app WORKS offline, not that
+              // it is offline. It sits here (not in the chip row) because
+              // all three labels in one row truncate on 360dp phones.
+              const SizedBox(height: ExpressiveSpacing.sm),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _offlineBadge(context, isBn),
               ),
             ],
           ),
         ),
-        const SizedBox(height: ExpressiveSpacing.lg),
+        const SizedBox(height: ExpressiveSpacing.md),
         // Compact search field: filter icon + clear (X) affordance.
         _searchField(
           context: context,
@@ -425,8 +489,20 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
           // Popular calculators: recently used first, curated fallback.
           _sectionTitle(context, tr('popular', isBn)),
           for (final c in popular) _calcTile(context, ref, c, isBn),
-          const SizedBox(height: ExpressiveSpacing.xl),
-          _sectionTitle(context, tr('categories', isBn)),
+          // "সব দেখুন" — scrolls down to the categories section.
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _scrollToCategories,
+              icon: const Icon(Icons.arrow_downward, size: 18),
+              label: Text(tr('seeAll', isBn)),
+            ),
+          ),
+          const SizedBox(height: ExpressiveSpacing.md),
+          KeyedSubtree(
+            key: _categoriesKey,
+            child: _sectionTitle(context, tr('categories', isBn)),
+          ),
           LayoutBuilder(
             builder: (context, constraints) {
               // Compact grid: 3 columns on phones, 4 on wide screens.
@@ -670,8 +746,41 @@ Widget _filterOption(
   );
 }
 
+/// Small "works offline" badge next to the stat chips: a green check +
+/// "অফলাইনে কাজ করে" (Bn) / "Works offline" (En) on a subtle green tint.
+/// The wording says the app WORKS offline — the old "অফলাইন" chip read
+/// as "no connection", which is why it was removed in v1.0.15.
+Widget _offlineBadge(BuildContext context, bool isBn) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final green =
+      isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+  return Container(
+    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+    decoration: BoxDecoration(
+      color: green.withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.check_circle, size: 14, color: green),
+        const SizedBox(width: 4),
+        Text(
+          tr('offlineWorks', isBn),
+          maxLines: 1,
+          style: TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w600, color: green),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Flat stat pill for the dashboard header strip (icon + live count text).
-/// Short labels only — the full text must fit, never truncate.
+/// The full label must fit, never truncate: the text is wrapped in a
+/// FittedBox (scaleDown), so it stays 12px when it fits (real phones) and
+/// scales down only when the Bangla label is wider than the half-width
+/// chip (narrow phones, wide fallback fonts). No ellipsis anywhere.
 Widget _statChip(IconData icon, String label, ColorScheme scheme) => Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -686,11 +795,13 @@ Widget _statChip(IconData icon, String label, ColorScheme scheme) => Expanded(
             Icon(icon, size: 16, color: scheme.primary),
             const SizedBox(width: 6),
             Flexible(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.bold)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    softWrap: false,
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.bold)),
+              ),
             ),
           ],
         ),
@@ -908,6 +1019,7 @@ Widget _sectionTitle(BuildContext context, String title) => Padding(
 
 Widget _calcTile(BuildContext context, WidgetRef ref, CalcDef c, bool isBn) {
   final isFav = ref.watch(favoritesProvider).contains(c.id);
+  final scheme = Theme.of(context).colorScheme;
   return PressableScale(
     child: Card(
       elevation: 0,
@@ -915,14 +1027,24 @@ Widget _calcTile(BuildContext context, WidgetRef ref, CalcDef c, bool isBn) {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         leading: CategoryIconTile(categoryId: c.category, size: 44),
-        title: Text(c.title(isBn),
-            style: const TextStyle(fontWeight: FontWeight.w700)),
+        // 12dp breathing room between the title text and the star.
+        title: Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Text(c.title(isBn),
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
         subtitle:
             Text(categories.firstWhere((k) => k.id == c.category).title(isBn)),
+        // Star: at least a 48×48 tap target, 26dp icon. Favorited is a
+        // SOLID cobalt star; unfavorited is an outline star in
+        // onSurfaceVariant (explicit colour — the old default was faint).
         trailing: IconButton(
           tooltip: isBn ? 'প্রিয়' : 'Favourite',
+          style: IconButton.styleFrom(
+              minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
           icon: Icon(isFav ? Icons.star : Icons.star_border,
-              color: isFav ? texVermilion : null),
+              size: 26,
+              color: isFav ? scheme.primary : scheme.onSurfaceVariant),
           onPressed: () {
             ref
                 .read(favoritesProvider.notifier)

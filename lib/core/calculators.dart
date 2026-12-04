@@ -238,6 +238,45 @@ final List<CalcDef> allCalculators = [
           SpinningFormulas.yarnCostPerKg(v['cotton']!, v['waste']!, v['conversion']!, v['overhead']!)),
     ],
   ),
+  CalcDef(
+    id: 'sp-sample-count', category: 'spinning',
+    titleBn: 'স্যাম্পল কাউন্ট', titleEn: 'Yarn Sample Count',
+    formulaBn: 'Tex = ওজন (g) × 1000 / দৈর্ঘ্য (m)  •  Ne = 590.5 / Tex  •  Denier = 9 × Tex  •  Nm = 1000 / Tex',
+    formulaEn: 'Tex = Weight (g) × 1000 / Length (m)  •  Ne = 590.5 / Tex  •  Denier = 9 × Tex  •  Nm = 1000 / Tex',
+    inputs: const [
+      CalcInput(key: 'length', labelBn: 'স্যাম্পল দৈর্ঘ্য (মিটার)', labelEn: 'Sample Length (m)', defaultValue: 100),
+      CalcInput(key: 'weight', labelBn: 'স্যাম্পল ওজন (গ্রাম)', labelEn: 'Sample Weight (g)', defaultValue: 2),
+    ],
+    compute: (v, _) {
+      final c = SpinningFormulas.sampleCount(v['length']!, v['weight']!);
+      return [
+        r('কাউন্ট (Ne)', 'Count (Ne)', c['Ne']!),
+        r('কাউন্ট (Tex)', 'Count (Tex)', c['Tex']!),
+        r('কাউন্ট (Denier)', 'Count (Denier)', c['Denier']!, 'D', 0),
+        r('কাউন্ট (Nm)', 'Count (Nm)', c['Nm']!),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'sp-doubling', category: 'spinning',
+    titleBn: 'ডাবলিং কাউন্ট', titleEn: 'Yarn Doubling',
+    formulaBn: 'Ne: 1/R = 1/R1 + 1/R2  •  Tex/Denier: R = R1 + R2  •  শেয়ার = Tex অনুযায়ী',
+    formulaEn: 'Ne: 1/R = 1/R1 + 1/R2  •  Tex/Denier: R = R1 + R2  •  Share by Tex',
+    inputs: const [
+      CalcInput(key: 'ne1', labelBn: 'প্রথম সুতার কাউন্ট (Ne)', labelEn: 'First Yarn Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'ne2', labelBn: 'দ্বিতীয় সুতার কাউন্ট (Ne)', labelEn: 'Second Yarn Count (Ne)', defaultValue: 30),
+    ],
+    compute: (v, _) {
+      final res = SpinningFormulas.doublingResultantNe(v['ne1']!, v['ne2']!);
+      final share1 = SpinningFormulas.doublingSharePct(v['ne1']!, v['ne2']!);
+      return [
+        r('রেজালট্যান্ট কাউন্ট (Ne)', 'Resultant Count (Ne)', res),
+        r('রেজালট্যান্ট কাউন্ট (Tex)', 'Resultant Count (Tex)', SpinningFormulas.neToTex(res)),
+        r('প্রথম সুতার শেয়ার (%)', 'First Yarn Share (%)', share1, '%'),
+        r('দ্বিতীয় সুতার শেয়ার (%)', 'Second Yarn Share (%)', 100 - share1, '%'),
+      ];
+    },
+  ),
 
   // ── Weaving ──────────────────────────────────────────────────────────────
   CalcDef(
@@ -343,6 +382,94 @@ final List<CalcDef> allCalculators = [
               WeavingFormulas.rollLengthM(v['weight']!, v['gsm']!, v['width']!)), 'yd'),
       r('ওজন (oz/yd²)', 'Weight (oz/yd²)', WeavingFormulas.ozPerSqYard(v['gsm']!), 'oz/yd²'),
     ],
+  ),
+  CalcDef(
+    id: 'wv-jacquard-size', category: 'weaving',
+    titleBn: 'জ্যাকার্ড ডিজাইন সাইজ', titleEn: 'Jacquard Design Size',
+    formulaBn: 'মোট এন্ড = Ends/cm × প্রস্থ  •  রিপিট প্রস্থ = Ends/Repeat ÷ Ends/cm  •  ব্যবহার% = মোট এন্ড / হুক × 100',
+    formulaEn: 'Total Ends = Ends/cm × Width  •  Repeat Width = Ends/Repeat ÷ Ends/cm  •  Utilisation% = Total Ends / Hooks × 100',
+    inputs: const [
+      CalcInput(key: 'hooks', labelBn: 'হুক সংখ্যা', labelEn: 'Hooks Available', defaultValue: 6144),
+      CalcInput(key: 'epc', labelBn: 'Ends/cm', labelEn: 'Ends per cm', defaultValue: 40),
+      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ (cm)', labelEn: 'Fabric Width (cm)', defaultValue: 150),
+      CalcInput(key: 'repeats', labelBn: 'প্রস্থে রিপিট সংখ্যা', labelEn: 'Repeats Across Width', defaultValue: 4),
+      CalcInput(key: 'memory', labelBn: 'প্যাটার্ন মেমরি (পিকস)', labelEn: 'Pattern Memory (picks)', defaultValue: 20000),
+      CalcInput(key: 'ppc', labelBn: 'Picks/cm', labelEn: 'Picks per cm', defaultValue: 30),
+    ],
+    compute: (v, _) {
+      final ends = WeavingFormulas.jacquardTotalEnds(v['epc']!, v['width']!);
+      final perRepeat = WeavingFormulas.jacquardEndsPerRepeat(ends, v['repeats']!);
+      return [
+        r('মোট এন্ড', 'Total Ends', ends, '', 0),
+        r('প্রতি রিপিটে এন্ড', 'Ends per Repeat', perRepeat, '', 0),
+        r('রিপিট প্রস্থ (cm)', 'Repeat Width (cm)',
+            WeavingFormulas.jacquardRepeatWidthCm(perRepeat, v['epc']!), 'cm'),
+        r('হুক ব্যবহার (%)', 'Hook Utilisation (%)',
+            WeavingFormulas.jacquardHookUtilisationPct(ends, v['hooks']!), '%'),
+        r('অতিরিক্ত হুক', 'Spare Hooks',
+            WeavingFormulas.jacquardSpareHooks(v['hooks']!, ends), '', 0),
+        r('সর্বোচ্চ রিপিট উচ্চতা (cm)', 'Max Repeat Height (cm)',
+            WeavingFormulas.jacquardMaxRepeatHeightCm(v['memory']!, v['ppc']!), 'cm'),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'wv-jacquard-harness', category: 'weaving',
+    titleBn: 'জ্যাকার্ড হারনেস ফ্যাক্টর', titleEn: 'Jacquard Harness Factors',
+    formulaBn: 'লুমে রিপিট প্রস্থ = হুক / হারনেস সেট  •  ফিনিশড প্রস্থ = লুম প্রস্থ × (1 − সংকোচন%)  •  রিপিট = প্রস্থ / রিপিট প্রস্থ',
+    formulaEn: 'Repeat Width in Loom = Hooks in Tie / Harness Sett  •  Finished Width = Loom Width × (1 − Contraction%)  •  Repeats = Width / Repeat Width',
+    inputs: const [
+      CalcInput(key: 'hooks', labelBn: 'টাই-তে হুক সংখ্যা', labelEn: 'Hooks in Tie', defaultValue: 400),
+      CalcInput(key: 'sett', labelBn: 'হারনেস সেট (কর্ড/cm)', labelEn: 'Harness Sett (cords/cm)', defaultValue: 40),
+      CalcInput(key: 'contraction', labelBn: 'সংকোচন (%)', labelEn: 'Contraction (%)', defaultValue: 10),
+      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ (cm)', labelEn: 'Fabric Width (cm)', defaultValue: 150),
+      CalcInput(key: 'epc', labelBn: 'Ends/cm', labelEn: 'Ends per cm', defaultValue: 40),
+    ],
+    compute: (v, _) {
+      final loom = WeavingFormulas.harnessRepeatWidthLoomCm(v['hooks']!, v['sett']!);
+      final ends = WeavingFormulas.jacquardTotalEnds(v['epc']!, v['width']!);
+      return [
+        r('লুমে রিপিট প্রস্থ (cm)', 'Repeat Width in Loom (cm)', loom, 'cm'),
+        r('ফিনিশড রিপিট প্রস্থ (cm)', 'Finished Repeat Width (cm)',
+            WeavingFormulas.harnessFinishedRepeatWidthCm(loom, v['contraction']!), 'cm'),
+        r('প্রস্থে রিপিট (হারনেস কর্ড/নেক কর্ড)', 'Repeats Across (harness cords per neck cord)',
+            WeavingFormulas.harnessRepeatsAcross(v['width']!, loom), '', 0),
+        r('মোট এন্ড', 'Total Ends', ends, '', 0),
+        r('মোট হারনেস কর্ড', 'Total Harness Cords', ends, '', 0),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'wv-fabric-compare', category: 'weaving',
+    titleBn: 'ফ্যাব্রিক স্পেসিফিকেশন তুলনা', titleEn: 'Fabric Specification Comparison',
+    formulaBn: 'Cover Factor = EPI/√WarpNe + PPI/√WeftNe  •  পার্থক্য% = (B − A) / A × 100',
+    formulaEn: 'Cover Factor = EPI/√WarpNe + PPI/√WeftNe  •  Difference% = (B − A) / A × 100',
+    inputs: const [
+      CalcInput(key: 'gsmA', labelBn: 'A — GSM', labelEn: 'A — GSM', defaultValue: 180),
+      CalcInput(key: 'epiA', labelBn: 'A — EPI', labelEn: 'A — EPI', defaultValue: 100),
+      CalcInput(key: 'ppiA', labelBn: 'A — PPI', labelEn: 'A — PPI', defaultValue: 80),
+      CalcInput(key: 'warpA', labelBn: 'A — ওয়ার্প কাউন্ট (Ne)', labelEn: 'A — Warp Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'weftA', labelBn: 'A — ওয়েফট কাউন্ট (Ne)', labelEn: 'A — Weft Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'gsmB', labelBn: 'B — GSM', labelEn: 'B — GSM', defaultValue: 200),
+      CalcInput(key: 'epiB', labelBn: 'B — EPI', labelEn: 'B — EPI', defaultValue: 120),
+      CalcInput(key: 'ppiB', labelBn: 'B — PPI', labelEn: 'B — PPI', defaultValue: 90),
+      CalcInput(key: 'warpB', labelBn: 'B — ওয়ার্প কাউন্ট (Ne)', labelEn: 'B — Warp Count (Ne)', defaultValue: 40),
+      CalcInput(key: 'weftB', labelBn: 'B — ওয়েফট কাউন্ট (Ne)', labelEn: 'B — Weft Count (Ne)', defaultValue: 40),
+    ],
+    compute: (v, _) {
+      final cfA = WeavingFormulas.coverFactor(v['epiA']!, v['warpA']!, v['ppiA']!, v['weftA']!);
+      final cfB = WeavingFormulas.coverFactor(v['epiB']!, v['warpB']!, v['ppiB']!, v['weftB']!);
+      final gsmDiff = (v['gsmB']! - v['gsmA']!) / v['gsmA']! * 100;
+      final cfDiff = (cfB - cfA) / cfA * 100;
+      return [
+        r('A — কভার ফ্যাক্টর', 'A — Cover Factor', cfA),
+        r('B — কভার ফ্যাক্টর', 'B — Cover Factor', cfB),
+        r('GSM পার্থক্য (%)', 'GSM Difference (%)', gsmDiff, '%'),
+        r('কভার ফ্যাক্টর পার্থক্য (%)', 'Cover Factor Difference (%)', cfDiff, '%'),
+        rt('ভারী কাপড়', 'Heavier Fabric', v['gsmB']! >= v['gsmA']! ? 'B (heavier)' : 'A (heavier)'),
+        rt('ঘন কাপড়', 'Denser Fabric', cfB >= cfA ? 'B (denser)' : 'A (denser)'),
+      ];
+    },
   ),
 
   // ── Knitting ─────────────────────────────────────────────────────────────
@@ -863,6 +990,23 @@ final List<CalcDef> allCalculators = [
       ];
     },
   ),
+  CalcDef(
+    id: 'tt-sample-gsm', category: 'ttqc',
+    titleBn: 'স্যাম্পল GSM', titleEn: 'Fabric Sample GSM',
+    formulaBn: 'GSM = ওজন (g) × 10,000 / এরিয়া (cm²)  •  100 cm² কাটারে GSM = ওজন × 100 (ISO 3801 / ASTM D3776)',
+    formulaEn: 'GSM = Weight (g) × 10,000 / Area (cm²)  •  100 cm² cutter: GSM = Weight × 100 (ISO 3801 / ASTM D3776)',
+    inputs: const [
+      CalcInput(key: 'weight', labelBn: 'স্যাম্পল ওজন (গ্রাম)', labelEn: 'Sample Weight (g)', defaultValue: 1.8),
+      CalcInput(key: 'area', labelBn: 'স্যাম্পল এরিয়া (cm²)', labelEn: 'Sample Area (cm²)', defaultValue: 100),
+    ],
+    compute: (v, _) {
+      final gsm = TtqcFormulas.sampleGsm(v['weight']!, v['area']!);
+      return [
+        r('GSM', 'GSM', gsm, 'g/m²'),
+        r('ওজন (oz/yd²)', 'Weight (oz/yd²)', WeavingFormulas.ozPerSqYard(gsm), 'oz/yd²'),
+      ];
+    },
+  ),
 
   // ── Converter ────────────────────────────────────────────────────────────
   const CalcDef(
@@ -1272,6 +1416,28 @@ final List<CalcDef> allCalculators = [
         r('পারফরম্যান্স (%)', 'Performance (%)', perf, '%'),
         r('কোয়ালিটি (%)', 'Quality (%)', qual, '%'),
         r('OEE (%)', 'OEE (%)', IeFormulas.oeePct(avail, perf, qual), '%'),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'ie-fuel', category: 'ie',
+    titleBn: 'ফুয়েল ও এমিশন', titleEn: 'Fuel & Emissions',
+    formulaBn: 'মোট ফুয়েল = ব্যবহার/ঘণ্টা × ঘণ্টা  •  CO₂ (kg) = ফুয়েল × ফ্যাক্টর  •  ডিজেল 2.68 kg/L, প্রাকৃতিক গ্যাস 2.04 kg/m³ (DEFRA 2024)',
+    formulaEn: 'Total Fuel = Use/hr × Hours  •  CO₂ (kg) = Fuel × Factor  •  Diesel 2.68 kg/L, natural gas 2.04 kg/m³ (DEFRA 2024)',
+    inputs: const [
+      CalcInput(key: 'use', labelBn: 'ফুয়েল ব্যবহার/ঘণ্টা (L বা m³)', labelEn: 'Fuel Use per Hour (L or m³)', defaultValue: 10),
+      CalcInput(key: 'hours', labelBn: 'চলার সময় (ঘণ্টা)', labelEn: 'Operating Hours', defaultValue: 8),
+      CalcInput(key: 'factor', labelBn: 'এমিশন ফ্যাক্টর (kg CO₂/ইউনিট)', labelEn: 'Emission Factor (kg CO₂/unit)', defaultValue: 2.68),
+      CalcInput(key: 'price', labelBn: 'ফুয়েল দাম (প্রতি ইউনিট)', labelEn: 'Fuel Price (per unit)', defaultValue: 100),
+    ],
+    compute: (v, _) {
+      final total = IeFormulas.fuelTotalUsed(v['use']!, v['hours']!);
+      return [
+        r('মোট ফুয়েল', 'Total Fuel Used', total, '', 0),
+        r('মোট ফুয়েল কস্ট', 'Total Fuel Cost', IeFormulas.fuelTotalCost(total, v['price']!)),
+        r('CO₂ এমিশন (কেজি)', 'CO₂ Emissions (kg)', IeFormulas.fuelCo2Kg(total, v['factor']!), 'kg'),
+        r('CO₂ এমিশন/ঘণ্টা (কেজি)', 'CO₂ Emissions per Hour (kg)',
+            IeFormulas.fuelCo2Kg(v['use']!, v['factor']!), 'kg'),
       ];
     },
   ),

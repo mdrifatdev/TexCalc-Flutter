@@ -159,11 +159,11 @@ void main() {
       expect(calculatorsForCategory('printing').length, 3);
       expect(calculatorsForCategory('spinning-prep').length, 4);
       expect(calculatorsForCategory('weaving-prep').length, 3);
-      expect(calculatorsForCategory('ie').length, 4);
+      expect(calculatorsForCategory('ie').length, 5);
       expect(categories.length, 12);
     });
-    test('56 calculators with unique ids', () {
-      expect(allCalculators.length, 56);
+    test('63 calculators with unique ids', () {
+      expect(allCalculators.length, 63);
       final ids = allCalculators.map((c) => c.id).toSet();
       expect(ids.length, allCalculators.length);
     });

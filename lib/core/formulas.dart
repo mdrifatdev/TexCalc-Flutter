@@ -110,6 +110,32 @@ class SpinningFormulas {
           double conversionPerKg, double overheadPerKg) =>
       cottonCostInYarn(cottonPricePerKg, wastePct) + conversionPerKg + overheadPerKg;
 
+  // Yarn sample count: weigh a measured length of yarn and read the
+  // count from the definitions — Tex = weight (g) x 1000 / length (m);
+  // Ne = 590.5 / Tex, Denier = 9 x Tex, Nm = 1000 / Tex.
+  // Imperial variant: Ne = (length in yd / 840) / weight in lb.
+  // Worked check: 100 m weighing 2 g -> Tex 20, Ne 29.53, Denier 180, Nm 50.
+  static double sampleTex(double lengthM, double weightG) => weightG * 1000 / lengthM;
+  static Map<String, double> sampleCount(double lengthM, double weightG) {
+    final tex = sampleTex(lengthM, weightG);
+    return {
+      'Tex': tex,
+      'Ne': texToNe(tex),
+      'Denier': texToDenier(tex),
+      'Nm': texToNm(tex),
+    };
+  }
+
+  // Doubling / folding (Textile School; standard ply-count rules):
+  // indirect systems (Ne, Nm): 1/R = 1/R1 + 1/R2;
+  // direct systems (Tex, Denier): R = R1 + R2.
+  // Component mass share follows linear density: share = tex_i / tex_total.
+  // Worked checks: 24 Ne + 36 Ne -> 14.4 Ne; 40 + 76 denier -> 116 denier.
+  static double doublingResultantNe(double ne1, double ne2) => 1 / (1 / ne1 + 1 / ne2);
+  static double doublingResultantTex(double tex1, double tex2) => tex1 + tex2;
+  static double doublingSharePct(double ne1, double ne2) =>
+      (neToTex(ne1) / (neToTex(ne1) + neToTex(ne2))) * 100;
+
   // Quality
   static double blendRatioPct(double fiberA, double total) => (fiberA / total) * 100;
   static double yarnRealisationPct(double output, double input) => (output / input) * 100;
@@ -162,6 +188,41 @@ class WeavingFormulas {
   static double gsmFromOz(double oz) => oz * 33.906;
   static double rollLengthM(double weightKg, double gsm, double widthM) =>
       weightKg * 1000 / (gsm * widthM);
+
+  // Jacquard design size (textileschool.com worked example & hook
+  // capacity tool): total ends = ends/cm x width; ends per repeat =
+  // total ends / repeats across; repeat width = ends per repeat /
+  // ends per cm; hook utilisation = total ends / hooks x 100;
+  // max repeat height = pattern memory (picks) / picks per cm.
+  // Worked check: 6144 hooks, 40 ends/cm x 150 cm, 4 repeats,
+  // 20,000 picks, 30 picks/cm -> 6000 ends, 97.7% utilisation,
+  // 144 spare hooks, 1500 ends/repeat, 37.5 cm repeat, 666.7 cm max height.
+  static double jacquardTotalEnds(double endsPerCm, double widthCm) => endsPerCm * widthCm;
+  static double jacquardEndsPerRepeat(double totalEnds, double repeatsAcross) =>
+      totalEnds / repeatsAcross;
+  static double jacquardRepeatWidthCm(double endsPerRepeat, double endsPerCm) =>
+      endsPerRepeat / endsPerCm;
+  static double jacquardHookUtilisationPct(double totalEnds, double hooksAvailable) =>
+      totalEnds / hooksAvailable * 100;
+  static double jacquardSpareHooks(double hooksAvailable, double totalEnds) =>
+      hooksAvailable - totalEnds;
+  static double jacquardMaxRepeatHeightCm(double patternMemoryPicks, double picksPerCm) =>
+      patternMemoryPicks / picksPerCm;
+
+  // Jacquard harness factors (classic jacquard design calculation,
+  // "Jacquard Shedding and Design Overview"; textileschool.com):
+  // repeat width in the loom = hooks in the tie / harness sett
+  // (cords per cm); finished width shrinks by the cloth contraction;
+  // repeats across = fabric width / repeat width (one harness cord
+  // per repeat on every neck cord); one harness cord per warp end.
+  // Worked check: 400-hook tie, 40 cords/cm -> 10 cm in the loom;
+  // 10% contraction -> 9 cm finished.
+  static double harnessRepeatWidthLoomCm(double hooksPerRepeat, double cordsPerCm) =>
+      hooksPerRepeat / cordsPerCm;
+  static double harnessFinishedRepeatWidthCm(double loomWidthCm, double contractionPct) =>
+      loomWidthCm * (1 - contractionPct / 100);
+  static double harnessRepeatsAcross(double fabricWidthCm, double repeatWidthCm) =>
+      fabricWidthCm / repeatWidthCm;
 }
 
 // ─── Knitting ───────────────────────────────────────────────────────────────
@@ -360,6 +421,11 @@ class TtqcFormulas {
   static double shrinkagePct(double before, double after) => ((before - after) / before) * 100;
   static double gsmTolerancePct(double actual, double nominal) => ((actual - nominal) / nominal) * 100;
   static bool isPass(double defects, double rejectNum) => defects < rejectNum;
+
+  // Fabric sample GSM (ISO 3801:1977 / ASTM D3776 Option A):
+  // GSM = weight (g) x 10,000 / area (cm^2). The standard 100 cm^2
+  // circular cutter makes it weight x 100: 1.80 g -> 180 GSM.
+  static double sampleGsm(double weightG, double areaCm2) => weightG * 10000 / areaCm2;
 }
 
 // ─── Finishing ────────────────────────────────────────────────────────────
@@ -461,6 +527,16 @@ class IeFormulas {
       (idealCycleMin * totalPieces) / operatingMin * 100;
   static double oeeQualityPct(double goodPieces, double totalPieces) => (goodPieces / totalPieces) * 100;
   static double oeePct(double availPct, double perfPct, double qualPct) => availPct * perfPct * qualPct / 10000;
+
+  // Fuel & emissions (UK DEFRA/DESNZ GHG conversion factors, 2024,
+  // combustion): CO2e = fuel used x emission factor.
+  // Diesel 2.68 kg CO2e/litre; natural gas 2.04 kg CO2e/m^3 (IPCC 2.02).
+  // The factor is an input so any fuel can be used; the formula text
+  // documents the two standard values.
+  static double fuelTotalUsed(double usePerHour, double hours) => usePerHour * hours;
+  static double fuelTotalCost(double totalUsed, double pricePerUnit) => totalUsed * pricePerUnit;
+  static double fuelCo2Kg(double totalUsed, double emissionFactorKgPerUnit) =>
+      totalUsed * emissionFactorKgPerUnit;
 }
 
 // ─── Unit converters (Converter page in the React app) ──────────────────────

@@ -8,10 +8,11 @@ import '../core/localization.dart';
 import '../core/providers.dart';
 import '../widgets/widgets.dart';
 
-/// Home shell: bottom NavigationBar (Home / Favorites / History) with the
-/// selected tab index held here. Category and calculator pages stay pushed
-/// routes via go_router on top of this shell. Language/theme controls stay
-/// in the AppBar; search stays on the Home tab.
+/// Home shell: floating rounded white bottom NavigationBar (Home / Search /
+/// Favorites / History) with the selected tab index held here. Category and
+/// calculator pages stay pushed routes via go_router on top of this shell.
+/// Language/theme controls stay in the AppBar; the Home tab keeps its hero
+/// and category grid, the Search tab is a dedicated live-search page.
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
   @override
@@ -30,6 +31,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      // Content scrolls underneath the floating nav dock.
+      extendBody: true,
       appBar: AppBar(
         title: Row(
           children: [
@@ -106,36 +109,89 @@ class _HomePageState extends ConsumerState<HomePage> {
         index: _tabIndex,
         children: const [
           _HomeTab(),
+          _SearchTab(),
           _FavoritesTab(),
           _HistoryTab(),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          border:
-              Border(top: BorderSide(color: scheme.outlineVariant, width: 1)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _tabIndex,
-          onDestinationSelected: (i) => setState(() => _tabIndex = i),
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.home_outlined),
-              selectedIcon: const Icon(Icons.home),
-              label: tr('home', isBn),
+      // Floating pill nav dock: white (#FFFFFF) in BOTH themes, 16dp side
+      // and bottom margins, fully rounded, soft shadow. Dark ink icons and
+      // labels keep it readable on white; the selected item gets the
+      // cobalt pill indicator. The local NavigationBarTheme override is
+      // deliberate — the global theme's dark-mode icon/label colours
+      // (light cobalt on ink) would be unreadable on a white dock.
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+                color: Colors.black.withValues(alpha: 0.06), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.20),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: NavigationBarTheme(
+              data: NavigationBarThemeData(
+                backgroundColor: Colors.white,
+                elevation: 0,
+                indicatorColor: const Color(0xFFDBEAFE),
+                iconTheme: WidgetStateProperty.resolveWith(
+                    (states) => IconThemeData(
+                          color: states.contains(WidgetState.selected)
+                              ? texCobaltLight
+                              : const Color(0xFF4B5563),
+                          size: 24,
+                        )),
+                labelTextStyle: WidgetStateProperty.resolveWith(
+                    (states) => TextStyle(
+                          fontSize: 12,
+                          fontWeight: states.contains(WidgetState.selected)
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                          color: states.contains(WidgetState.selected)
+                              ? texCobaltLight
+                              : const Color(0xFF4B5563),
+                        )),
+              ),
+              child: NavigationBar(
+                backgroundColor: Colors.white,
+                elevation: 0,
+                selectedIndex: _tabIndex,
+                onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                destinations: [
+                  NavigationDestination(
+                    icon: const Icon(Icons.home_outlined),
+                    selectedIcon: const Icon(Icons.home),
+                    label: tr('home', isBn),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.search_outlined),
+                    selectedIcon: const Icon(Icons.search),
+                    label: tr('search', isBn),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.star_border),
+                    selectedIcon: const Icon(Icons.star),
+                    label: tr('tabFavorites', isBn),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.history_outlined),
+                    selectedIcon: const Icon(Icons.history),
+                    label: tr('tabHistory', isBn),
+                  ),
+                ],
+              ),
             ),
-            NavigationDestination(
-              icon: const Icon(Icons.star_border),
-              selectedIcon: const Icon(Icons.star),
-              label: tr('favorites', isBn),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.history_outlined),
-              selectedIcon: const Icon(Icons.history),
-              label: tr('history', isBn),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -159,17 +215,12 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final q = _query.trim().toLowerCase();
-    final searchResults = q.isEmpty
-        ? <CalcDef>[]
-        : allCalculators
-            .where((c) =>
-                c.titleBn.toLowerCase().contains(q) ||
-                c.titleEn.toLowerCase().contains(q) ||
-                c.id.contains(q))
-            .toList();
+    // Shared with the Search tab — same matching, same results.
+    final searchResults = searchCalculators(_query);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      // Bottom padding clears the floating nav dock.
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
       children: [
         // Editorial Ink hero: the ONLY gradient (cobalt #1D4ED8 → #1E3A8A),
         // deep ink blue in BOTH themes, white headline, translucent chips.
@@ -366,6 +417,73 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
   }
 }
 
+// ─── Search tab: dedicated live search over all 63 calculators ──────────
+// Same matching as the Home search field (shared searchCalculators), same
+// clear (X) affordance and guided no-results EmptyState. Tapping a result
+// opens that calculator; the field keeps its query while the tab is alive
+// (IndexedStack), so switching tabs does not lose the search.
+class _SearchTab extends ConsumerStatefulWidget {
+  const _SearchTab();
+  @override
+  ConsumerState<_SearchTab> createState() => _SearchTabState();
+}
+
+class _SearchTabState extends ConsumerState<_SearchTab> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final isBn = ref.watch(isBnProvider);
+    final scheme = Theme.of(context).colorScheme;
+
+    final q = _query.trim().toLowerCase();
+    final searchResults = searchCalculators(_query);
+
+    return ListView(
+      // Bottom padding clears the floating nav dock.
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
+      children: [
+        _sectionTitle(context, tr('search', isBn)),
+        TextField(
+          key: const ValueKey('searchTabField'),
+          onChanged: (v) => setState(() => _query = v),
+          style: const TextStyle(fontSize: 16),
+          decoration: InputDecoration(
+            hintText: tr('searchHint', isBn),
+            prefixIcon: Icon(Icons.search, color: scheme.primary),
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: isBn ? 'মুছুন' : 'Clear',
+                    icon: const Icon(Icons.clear),
+                    onPressed: () => setState(() => _query = ''),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        if (q.isEmpty)
+          EmptyState(
+            icon: Icons.search,
+            title: tr('search', isBn),
+            subtitle: tr('searchStart', isBn),
+          )
+        else if (searchResults.isEmpty)
+          EmptyState(
+            icon: Icons.search_off,
+            title: tr('noResults', isBn),
+            subtitle: tr('searchHint', isBn),
+          )
+        else ...[
+          Text('${searchResults.length} ${tr('calculators', isBn)}',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 16),
+          for (final c in searchResults) _calcTile(context, ref, c, isBn),
+        ],
+      ],
+    );
+  }
+}
+
 // ─── Favorites tab ──────────────────────────────────────────────────────────
 class _FavoritesTab extends ConsumerWidget {
   const _FavoritesTab();
@@ -378,7 +496,8 @@ class _FavoritesTab extends ConsumerWidget {
         allCalculators.where((c) => favorites.contains(c.id)).toList();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      // Bottom padding clears the floating nav dock.
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
       children: [
         _sectionTitle(context, tr('favorites', isBn)),
         if (favCalcs.isEmpty)
@@ -404,7 +523,8 @@ class _HistoryTab extends ConsumerWidget {
     final history = ref.watch(historyProvider);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      // Bottom padding clears the floating nav dock.
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
       children: [
         Row(
           children: [

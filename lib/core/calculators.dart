@@ -1526,3 +1526,18 @@ List<CalcResult>? tryCompute(CalcDef def, Map<String, String> raw) {
 
 List<CalcDef> calculatorsForCategory(String categoryId) =>
     allCalculators.where((c) => c.category == categoryId).toList();
+
+/// Shared calculator search: matches the Bangla title, English title, or
+/// id (case-insensitive). Used by both the Home tab search field and the
+/// Search tab so the two never drift apart. Empty query returns no
+/// results (the caller shows categories / guidance instead).
+List<CalcDef> searchCalculators(String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return <CalcDef>[];
+  return allCalculators
+      .where((c) =>
+          c.titleBn.toLowerCase().contains(q) ||
+          c.titleEn.toLowerCase().contains(q) ||
+          c.id.contains(q))
+      .toList();
+}

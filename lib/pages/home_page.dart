@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/calculators.dart';
+import '../core/feedback.dart';
 import '../core/localization.dart';
 import '../core/providers.dart';
 import '../widgets/widgets.dart';
@@ -66,6 +67,22 @@ class _HomePageState extends ConsumerState<HomePage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureDock());
+    // One-time offline message (first launch only): the app works
+    // without internet — a big advantage on the factory floor, where the
+    // network is weak. Shown once, then never again.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final prefs = ref.read(sharedPrefsProvider);
+      if (prefs.getBool('texcalc-offline-seen') == true) return;
+      await prefs.setBool('texcalc-offline-seen', true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('offlineMsg', ref.read(isBnProvider))),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    });
   }
 
   @override
@@ -94,13 +111,14 @@ class _HomePageState extends ConsumerState<HomePage>
     }
   }
 
-  /// Shared 40×40 tonal container for the AppBar actions — the language
-  /// button and the theme button use the SAME style and size.
+  /// Shared 48×48 tonal container for the AppBar actions — the language
+  /// button, the theme button and the feedback menu use the SAME style
+  /// and size (48px tap targets, UX audit).
   Widget _tonalAction({required Widget child}) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      width: 40,
-      height: 40,
+      width: 48,
+      height: 48,
       margin: const EdgeInsets.only(right: 4),
       decoration: BoxDecoration(
         color: scheme.primary.withValues(alpha: 0.10),
@@ -170,12 +188,12 @@ class _HomePageState extends ConsumerState<HomePage>
           ],
         ),
         actions: [
-          // Language + theme: SAME 40×40 tonal style and size.
+          // Language + theme + feedback: SAME 48×48 tonal style and size.
           _tonalAction(
             child: TextButton(
               onPressed: () => ref.read(localeProvider.notifier).toggle(prefs),
               style: TextButton.styleFrom(
-                minimumSize: const Size(40, 40),
+                minimumSize: const Size(48, 48),
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
@@ -191,7 +209,7 @@ class _HomePageState extends ConsumerState<HomePage>
             child: IconButton(
               tooltip: isBn ? 'থিম' : 'Theme',
               style: IconButton.styleFrom(
-                minimumSize: const Size(40, 40),
+                minimumSize: const Size(48, 48),
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
@@ -207,6 +225,37 @@ class _HomePageState extends ConsumerState<HomePage>
               ),
             ),
           ),
+          // Feedback / report-an-error: opens the mail app with a
+          // prefilled mail to the developer (mdrifatdevs@gmail.com).
+          _tonalAction(
+            child: PopupMenuButton<String>(
+              tooltip: tr('feedback', isBn),
+              icon: Icon(Icons.more_vert, color: scheme.primary, size: 22),
+              style: IconButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+              onSelected: (value) {
+                if (value == 'feedback') {
+                  openFeedback(context, isBn: isBn);
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem<String>(
+                  value: 'feedback',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.feedback_outlined, size: 20),
+                      const SizedBox(width: 12),
+                      Text(tr('feedback', isBn)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(width: 8),
         ],
       ),
@@ -214,7 +263,7 @@ class _HomePageState extends ConsumerState<HomePage>
         index: _tabIndex,
         children: [
           _HomeTab(bottomPadding: bottomPadding),
-          _SearchTab(bottomPadding: bottomPadding),
+          _SearchTab(bottomPadding: bottomPadding, isActive: _tabIndex == 1),
           _FavoritesTab(bottomPadding: bottomPadding),
           _HistoryTab(bottomPadding: bottomPadding),
         ],
@@ -493,6 +542,7 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
               onPressed: _scrollToCategories,
               icon: const Icon(Icons.arrow_downward, size: 18),
               label: Text(tr('seeAll', isBn)),
@@ -508,6 +558,14 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
               // Compact grid: 3 columns on phones, 4 on wide screens.
               final wide = constraints.maxWidth > 600;
               final cols = wide ? 4 : 3;
+              // The tile height comes from childAspectRatio, but the tile's
+              // text (title up to 2 lines + count) grows with the user's
+              // font size while the 56dp glyph does not — at 1.3x/2.0x
+              // text scaling the Column overflowed the fixed-height tile.
+              // Shrink the aspect ratio as text grows so tiles get taller
+              // and nothing clips; at 1.0x this is exactly the old value.
+              final textScale =
+                  MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -515,7 +573,7 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
                   crossAxisCount: cols,
                   crossAxisSpacing: ExpressiveSpacing.md,
                   mainAxisSpacing: ExpressiveSpacing.md,
-                  childAspectRatio: wide ? 1.2 : 0.72,
+                  childAspectRatio: (wide ? 1.2 : 0.72) / textScale,
                 ),
                 itemCount: categories.length,
                 itemBuilder: (context, i) {
@@ -610,10 +668,12 @@ Widget _searchField({
   required void Function(String) onQuery,
   required VoidCallback onFilterTap,
   required VoidCallback onClearQuery,
+  FocusNode? focusNode,
 }) {
   return TextField(
     key: fieldKey,
     controller: controller,
+    focusNode: focusNode,
     onChanged: onQuery,
     style: const TextStyle(fontSize: 16),
     decoration: InputDecoration(
@@ -765,11 +825,17 @@ Widget _offlineBadge(BuildContext context, bool isBn) {
       children: [
         Icon(Icons.check_circle, size: 14, color: green),
         const SizedBox(width: 4),
-        Text(
-          tr('offlineWorks', isBn),
-          maxLines: 1,
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.w600, color: green),
+        // Flexible + ellipsis: at very large font sizes (2.0x) the
+        // Bangla text is wider than the screen — it truncates instead
+        // of overflowing the row.
+        Flexible(
+          child: Text(
+            tr('offlineWorks', isBn),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w600, color: green),
+          ),
         ),
       ],
     ),
@@ -841,10 +907,14 @@ class _StaggeredRise extends StatelessWidget {
 // clear (X) affordance and guided no-results EmptyState, plus the same
 // category filter. Tapping a result opens that calculator; the field
 // keeps its query while the tab is alive (IndexedStack), so switching
-// tabs does not lose the search.
+// tabs does not lose the search. When the tab is selected, the field
+// autofocuses so the keyboard opens immediately — autofocus on the
+// TextField itself would fire at app start (IndexedStack builds all
+// tabs), so focus is requested only when the tab becomes active.
 class _SearchTab extends ConsumerStatefulWidget {
-  const _SearchTab({required this.bottomPadding});
+  const _SearchTab({required this.bottomPadding, this.isActive = false});
   final double bottomPadding;
+  final bool isActive;
   @override
   ConsumerState<_SearchTab> createState() => _SearchTabState();
 }
@@ -853,10 +923,22 @@ class _SearchTabState extends ConsumerState<_SearchTab> {
   String _query = '';
   String? _filterCategory;
   final _queryController = TextEditingController();
+  final _focusNode = FocusNode();
+
+  @override
+  void didUpdateWidget(covariant _SearchTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
+  }
 
   @override
   void dispose() {
     _queryController.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -879,6 +961,7 @@ class _SearchTabState extends ConsumerState<_SearchTab> {
           context: context,
           fieldKey: const ValueKey('searchTabField'),
           controller: _queryController,
+          focusNode: _focusNode,
           isBn: isBn,
           scheme: scheme,
           query: _query,
@@ -947,6 +1030,7 @@ class _FavoritesTab extends ConsumerWidget {
           EmptyState(
             icon: Icons.star_border,
             title: tr('noFavorites', isBn),
+            subtitle: tr('noFavoritesHint', isBn),
           )
         else
           for (final c in favCalcs) _calcTile(context, ref, c, isBn),
@@ -975,6 +1059,7 @@ class _HistoryTab extends ConsumerWidget {
             Expanded(child: _sectionTitle(context, tr('history', isBn))),
             if (history.isNotEmpty)
               TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
                 onPressed: () =>
                     ref.read(historyProvider.notifier).clear(prefs),
                 child: Text(tr('clear', isBn)),
@@ -985,6 +1070,7 @@ class _HistoryTab extends ConsumerWidget {
           EmptyState(
             icon: Icons.history_outlined,
             title: tr('noHistory', isBn),
+            subtitle: tr('noHistoryHint', isBn),
           )
         else
           for (var i = 0; i < history.length; i++)
@@ -1082,6 +1168,8 @@ Widget _historyTile(
           children: [
             IconButton(
               tooltip: isBn ? 'সরান' : 'Remove',
+              style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
               icon: const Icon(Icons.delete_outline, size: 20),
               onPressed: () => ref
                   .read(historyProvider.notifier)
@@ -1091,7 +1179,9 @@ Widget _historyTile(
                 color: Theme.of(context).hintColor, size: 18),
           ],
         ),
-        onTap: () => context.push('/calc/${h.calcId}'),
+        // Tapping a history entry reopens the calculator WITH the saved
+        // inputs prefilled (HistoryEntry.inputs).
+        onTap: () => context.push('/calc/${h.calcId}', extra: h.inputs),
       ),
     ),
   );

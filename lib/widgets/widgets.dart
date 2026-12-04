@@ -84,6 +84,8 @@ Color categoryColor(String id, bool isDark) {
 /// Snackbar feedback for favourite toggles (copy/share/history have their
 /// own confirmations at their call sites).
 void showFavoriteSnackBar(BuildContext context, bool isBn, bool added) {
+  // A light haptic runs with the snackbar so the star tap feels confirmed.
+  HapticFeedback.lightImpact();
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
         content: Text(

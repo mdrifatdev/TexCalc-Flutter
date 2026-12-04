@@ -42,6 +42,12 @@ class LocaleNotifier extends Notifier<Locale> {
     state = state.languageCode == 'bn' ? const Locale('en') : const Locale('bn');
     await prefs.setString('texcalc-lang', state.languageCode);
   }
+
+  /// Sets the locale explicitly (first-run intro language choice).
+  Future<void> setLocale(Locale locale, SharedPreferences prefs) async {
+    state = locale;
+    await prefs.setString('texcalc-lang', locale.languageCode);
+  }
 }
 
 final localeProvider = NotifierProvider<LocaleNotifier, Locale>(LocaleNotifier.new);
@@ -77,17 +83,26 @@ final favoritesProvider = NotifierProvider<FavoritesNotifier, Set<String>>(Favor
 
 // ─── History (last 10, like the React app) ──────────────────────────────────
 class HistoryEntry {
-  const HistoryEntry({required this.calcId, required this.title, required this.summary, required this.at});
+  const HistoryEntry(
+      {required this.calcId,
+      required this.title,
+      required this.summary,
+      required this.at,
+      this.inputs = const {}});
   final String calcId;
   final String title;
   final String summary;
   final DateTime at;
+  /// The input values used for this calculation, so tapping the entry
+  /// can reopen the calculator with the same inputs prefilled.
+  final Map<String, String> inputs;
 
   Map<String, dynamic> toJson() => {
         'calcId': calcId,
         'title': title,
         'summary': summary,
         'at': at.toIso8601String(),
+        'inputs': inputs,
       };
 
   factory HistoryEntry.fromJson(Map<String, dynamic> j) => HistoryEntry(
@@ -95,6 +110,12 @@ class HistoryEntry {
         title: j['title'] as String,
         summary: j['summary'] as String,
         at: DateTime.parse(j['at'] as String),
+        // Old entries (saved before v1.0.17) have no inputs — they still
+        // open the calculator, just with its defaults.
+        inputs: (j['inputs'] as Map?)?.map(
+              (k, v) => MapEntry(k as String, v as String),
+            ) ??
+            const {},
       );
 }
 

@@ -8,20 +8,41 @@ import 'core/providers.dart';
 import 'pages/calculator_page.dart';
 import 'pages/category_page.dart';
 import 'pages/home_page.dart';
+import 'pages/intro_page.dart';
 
-final _router = GoRouter(
-  routes: [
-    GoRoute(path: '/', builder: (context, state) => const HomePage()),
-    GoRoute(
-      path: '/category/:id',
-      builder: (context, state) => CategoryPage(categoryId: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/calc/:id',
-      builder: (context, state) => CalculatorPage(calcId: state.pathParameters['id']!),
-    ),
-  ],
-);
+/// Router: '/' is the 4-tab home shell. First launch shows the intro
+/// ('/intro', gated on the 'texcalc-intro-seen' flag); the calc route
+/// accepts saved history inputs via [GoRouterState.extra] so a tapped
+/// history entry reopens with its values prefilled.
+GoRouter buildRouter({required bool showIntro, required SharedPreferences prefs}) {
+  late final GoRouter router;
+  router = GoRouter(
+    initialLocation: showIntro ? '/intro' : '/',
+    routes: [
+      GoRoute(path: '/', builder: (context, state) => const HomePage()),
+      GoRoute(
+        path: '/intro',
+        builder: (context, state) => IntroPage(onFinished: () async {
+          await prefs.setBool('texcalc-intro-seen', true);
+          router.go('/');
+        }),
+      ),
+      GoRoute(
+        path: '/category/:id',
+        builder: (context, state) =>
+            CategoryPage(categoryId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/calc/:id',
+        builder: (context, state) => CalculatorPage(
+          calcId: state.pathParameters['id']!,
+          initialInputs: state.extra as Map<String, String>?,
+        ),
+      ),
+    ],
+  );
+  return router;
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,11 +57,20 @@ Future<void> main() async {
   await container.read(favoritesProvider.notifier).load(prefs);
   await container.read(historyProvider.notifier).load(prefs);
 
-  runApp(UncontrolledProviderScope(container: container, child: const TexCalcApp()));
+  runApp(UncontrolledProviderScope(
+    container: container,
+    child: TexCalcApp(
+      router: buildRouter(
+        showIntro: prefs.getBool('texcalc-intro-seen') != true,
+        prefs: prefs,
+      ),
+    ),
+  ));
 }
 
 class TexCalcApp extends ConsumerWidget {
-  const TexCalcApp({super.key});
+  const TexCalcApp({super.key, required this.router});
+  final GoRouter router;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,7 +89,7 @@ class TexCalcApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      routerConfig: _router,
+      routerConfig: router,
     );
   }
 }

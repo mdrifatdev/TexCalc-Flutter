@@ -114,17 +114,24 @@ void main() {
       expect(greeting.style?.fontSize, 22);
     });
 
-    testWidgets('AppBar language and theme actions share one 40x40 style',
+    testWidgets(
+        'AppBar language, theme and feedback actions share one 48x48 style',
         (tester) async {
       await pumpHome(tester);
       final enButton = find.descendant(
           of: find.byType(AppBar), matching: find.byType(TextButton));
-      final themeButton = find.descendant(
-          of: find.byType(AppBar), matching: find.byType(IconButton));
       expect(enButton, findsOneWidget);
+      expect(tester.getSize(enButton), const Size(48, 48));
+      // Theme toggle and the feedback menu are both IconButtons under
+      // the AppBar (the PopupMenuButton builds an IconButton) — all 48x48.
+      final themeButton = find.descendant(
+          of: find.byType(AppBar), matching: find.byTooltip('থিম'));
+      final feedbackButton = find.descendant(
+          of: find.byType(AppBar), matching: find.byTooltip('ফিডব্যাক দিন'));
       expect(themeButton, findsOneWidget);
-      expect(tester.getSize(enButton), const Size(40, 40));
-      expect(tester.getSize(themeButton), const Size(40, 40));
+      expect(feedbackButton, findsOneWidget);
+      expect(tester.getSize(themeButton), const Size(48, 48));
+      expect(tester.getSize(feedbackButton), const Size(48, 48));
     });
 
     for (final brightness in [Brightness.dark, Brightness.light]) {

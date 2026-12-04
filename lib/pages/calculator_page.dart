@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:expressive_m3/expressive_m3.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/aql.dart';
 import '../core/calculators.dart';
+import '../core/feedback.dart';
 import '../core/formulas.dart';
 import '../core/localization.dart';
 import '../core/providers.dart';
@@ -17,8 +19,12 @@ import '../widgets/widgets.dart';
 /// Calculate button, result card (with copy) and history saving.
 /// Special ids route to [CountConverterPage], [AqlPage] and [UnitConverterPage].
 class CalculatorPage extends ConsumerStatefulWidget {
-  const CalculatorPage({super.key, required this.calcId});
+  const CalculatorPage({super.key, required this.calcId, this.initialInputs});
   final String calcId;
+
+  /// Input values to prefill (from a tapped history entry). Null means
+  /// the calculator opens with its defaults.
+  final Map<String, String>? initialInputs;
 
   @override
   ConsumerState<CalculatorPage> createState() => _CalculatorPageState();
@@ -27,6 +33,12 @@ class CalculatorPage extends ConsumerStatefulWidget {
 class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   final Map<String, TextEditingController> _controllers = {};
   List<CalcResult>? _results;
+
+  /// Which invalid-input error to show, if any: 'invalidInput' (a field
+  /// has text but is not a number) or 'notComputable' (every field parses
+  /// but the formula cannot produce a value — e.g. divide by zero).
+  /// Null while the user is still typing (missing inputs show the hint).
+  String? _errorKey;
   // Live auto-calculation: every keystroke (or clear) schedules a
   // debounced recompute so results appear as the user types.
   Timer? _liveTimer;
@@ -58,10 +70,13 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
 
   TextEditingController _controllerFor(CalcInput input) =>
       _controllers.putIfAbsent(input.key, () {
+        // Restored history inputs win over the shipped defaults.
+        final restored = widget.initialInputs?[input.key];
         final c = TextEditingController(
-            text: input.defaultValue == null
-                ? ''
-                : _trimNum(input.defaultValue!));
+            text: restored ??
+                (input.defaultValue == null
+                    ? ''
+                    : _trimNum(input.defaultValue!)));
         // A controller listener (not onChanged) also fires when the text
         // is set programmatically — Reset and the field's clear (X) button
         // — so live results stay in sync in every case.
@@ -80,14 +95,37 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   /// invalid input → results clear (the hint shows instead). Never
   /// touches history and never shows a snackbar — that stays the
   /// Calculate button's job, so typing does not spam history.
+  /// When every field has text but the values cannot be calculated
+  /// (a field is not a number, or the formula fails / divides by zero),
+  /// [_errorKey] is set so the page shows a clear Bangla message
+  /// instead of the hint.
   void _runLive() {
     final def = _liveDef;
     if (def == null || !mounted) return;
-    final results = tryCompute(def, {
+    final raw = {
       for (final input in def.inputs) input.key: _controllerFor(input).text,
-    });
+    };
+    final results = tryCompute(def, raw);
+    final error = _errorFor(def, raw, results);
     if (!mounted) return;
-    setState(() => _results = results);
+    setState(() {
+      _results = error == null ? results : null;
+      _errorKey = error;
+    });
+  }
+
+  /// Classifies an uncomputable state. Null means "fine or still typing":
+  /// missing inputs are not an error — the user is mid-typing.
+  String? _errorFor(
+      CalcDef def, Map<String, String> raw, List<CalcResult>? results) {
+    if (raw.values.any((t) => t.trim().isEmpty)) return null;
+    if (raw.values.any((t) => double.tryParse(t.trim()) == null)) {
+      return 'invalidInput';
+    }
+    if (results == null || results.any((r) => r.value == '—')) {
+      return 'notComputable';
+    }
+    return null;
   }
 
   static String _trimNum(double v) {
@@ -96,11 +134,21 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   }
 
   void _calculate(CalcDef def, bool isBn) {
-    final results = tryCompute(def, {
+    final raw = {
       for (final input in def.inputs) input.key: _controllerFor(input).text,
-    });
-    if (results == null) {
-      // Invalid/missing input: point at the first one, as before.
+    };
+    final results = tryCompute(def, raw);
+    final error = _errorFor(def, raw, results);
+    if (results == null || error != null) {
+      // Invalid values: a clear Bangla message, not the generic hint.
+      // Missing values: point at the first one, as before.
+      if (error != null) {
+        setState(() => _errorKey = error);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr(error, isBn))),
+        );
+        return;
+      }
       for (final input in def.inputs) {
         if (double.tryParse(_controllerFor(input).text.trim()) == null) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -113,7 +161,10 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       }
       return;
     }
-    setState(() => _results = results);
+    setState(() {
+      _results = results;
+      _errorKey = null;
+    });
     final prefs = ref.read(sharedPrefsProvider);
     ref.read(historyProvider.notifier).add(
           HistoryEntry(
@@ -123,6 +174,9 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                 .map((r) => '${r.label(isBn)}: ${r.value} ${r.unit}')
                 .join(' • '),
             at: DateTime.now(),
+            // Saved WITH the inputs so tapping the entry reopens the
+            // calculator with the same values prefilled.
+            inputs: raw,
           ),
           prefs,
         );
@@ -169,8 +223,12 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       return Scaffold(
           appBar: AppBar(), body: Center(child: Text(tr('noResults', isBn))));
     }
-    if (def.special == 'count') return const CountConverterPage();
-    if (def.special == 'aql') return const AqlPage();
+    if (def.special == 'count') {
+      return CountConverterPage(initialInputs: widget.initialInputs);
+    }
+    if (def.special == 'aql') {
+      return AqlPage(initialInputs: widget.initialInputs);
+    }
     if (def.special == 'unit') return const UnitConverterPage();
     // The generic page's live calculation targets this definition.
     _liveDef = def;
@@ -270,6 +328,26 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                         SnackBar(content: Text(tr('copied', isBn)))),
                     onShare: () => _shareResults(def, isBn),
                   ),
+                ] else if (_errorKey != null) ...[
+                  // Clear Bangla error (e.g. divide by zero) instead of
+                  // the generic hint — every field has text, but the
+                  // values cannot be calculated.
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.error_outline,
+                          size: 18, color: scheme.error),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr(_errorKey!, isBn),
+                          style: TextStyle(
+                              color: scheme.error, fontSize: 13, height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
                 ] else ...[
                   // Guidance state: results appear here live once every
                   // input has a valid value.
@@ -280,6 +358,17 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                         color: Theme.of(context).hintColor, fontSize: 13),
                   ),
                 ],
+                // Report a wrong formula/result: opens the mail app with
+                // this calculator's name and inputs prefilled.
+                const SizedBox(height: 16),
+                ReportErrorButton(
+                  calculatorName: def.title(isBn),
+                  isBn: isBn,
+                  details: [
+                    for (final input in def.inputs)
+                      '${input.label(isBn)}: ${_controllerFor(input).text.trim()}${input.unit.isNotEmpty ? ' ${input.unit}' : ''}',
+                  ].join(', '),
+                ),
               ],
             ),
           ),
@@ -334,7 +423,10 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
 
 // ─── Count Converter (bidirectional Ne / Tex / Denier / Nm) ────────────────
 class CountConverterPage extends ConsumerStatefulWidget {
-  const CountConverterPage({super.key});
+  const CountConverterPage({super.key, this.initialInputs});
+
+  /// Input values to prefill (from a tapped history entry).
+  final Map<String, String>? initialInputs;
   @override
   ConsumerState<CountConverterPage> createState() => _CountConverterPageState();
 }
@@ -349,7 +441,25 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
   @override
   void initState() {
     super.initState();
-    _updateFrom('Ne');
+    // Restored history inputs win over the default (Ne 30).
+    final restored = widget.initialInputs;
+    String from = 'Ne';
+    if (restored != null) {
+      if (restored['Ne'] != null) {
+        _ne.text = restored['Ne']!;
+        from = 'Ne';
+      } else if (restored['Tex'] != null) {
+        _tex.text = restored['Tex']!;
+        from = 'Tex';
+      } else if (restored['Denier'] != null) {
+        _denier.text = restored['Denier']!;
+        from = 'Denier';
+      } else if (restored['Nm'] != null) {
+        _nm.text = restored['Nm']!;
+        from = 'Nm';
+      }
+    }
+    _updateFrom(from);
   }
 
   @override
@@ -397,10 +507,20 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
             summary:
                 'Ne ${_ne.text} • Tex ${_tex.text} • Denier ${_denier.text} • Nm ${_nm.text}',
             at: DateTime.now(),
+            inputs: {
+              'Ne': _ne.text,
+              'Tex': _tex.text,
+              'Denier': _denier.text,
+              'Nm': _nm.text,
+            },
           ),
           prefs,
         );
   }
+
+  /// "Ne 30 • Tex 19.68 • Denier 177.17 • Nm 50.79" — for copy/share.
+  String get _allCounts =>
+      'Ne ${_ne.text} • Tex ${_tex.text} • Denier ${_denier.text} • Nm ${_nm.text}';
 
   @override
   Widget build(BuildContext context) {
@@ -447,12 +567,67 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
             },
             child: Text(isBn ? 'সংরক্ষণ করুন' : 'Save to History'),
           ),
+          const SizedBox(height: 12),
+          // Copy + Share the four converted values (same pair as the
+          // generic result card).
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: _allCounts));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr('copied', isBn))),
+                    );
+                  },
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: Text(tr('copy', isBn)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final text = buildShareText(
+                      title: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion',
+                      inputs: const [],
+                      results: [
+                        ('Ne', _ne.text),
+                        ('Tex', _tex.text),
+                        ('Denier', _denier.text),
+                        ('Nm', _nm.text),
+                      ],
+                      formula:
+                          'Tex = 590.5 / Ne  •  Denier = 5315 / Ne  •  Nm = Ne × 1.693',
+                      isBn: isBn,
+                    );
+                    await SharePlus.instance.share(ShareParams(
+                        text: text,
+                        subject:
+                            isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion'));
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr('shared', isBn))),
+                    );
+                  },
+                  icon: const Icon(Icons.share, size: 18),
+                  label: Text(tr('share', isBn)),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
           Text(
             isBn
                 ? 'টিপস: Ne ফিল্ডে 30 লিখলে Tex ≈ 19.68, Denier ≈ 177.17, Nm ≈ 50.79 হবে।'
                 : 'Tip: Ne 30 gives Tex ≈ 19.68, Denier ≈ 177.17, Nm ≈ 50.79.',
             style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13),
+          ),
+          const SizedBox(height: 16),
+          ReportErrorButton(
+            calculatorName: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion',
+            isBn: isBn,
+            details: _allCounts,
           ),
         ],
       ),
@@ -462,7 +637,10 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
 
 // ─── AQL Sampling (ISO 2859-1) ──────────────────────────────────────────────
 class AqlPage extends ConsumerStatefulWidget {
-  const AqlPage({super.key});
+  const AqlPage({super.key, this.initialInputs});
+
+  /// Input values to prefill (from a tapped history entry).
+  final Map<String, String>? initialInputs;
   @override
   ConsumerState<AqlPage> createState() => _AqlPageState();
 }
@@ -474,9 +652,27 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   String _level = 'G2';
   AqlResult? _result;
 
+  /// The lot field has text but is not a number — show the Bangla
+  /// invalid-input message under it instead of silently clearing.
+  bool _lotInvalid = false;
+
   @override
   void initState() {
     super.initState();
+    // Restored history inputs win over the defaults.
+    final restored = widget.initialInputs;
+    if (restored != null) {
+      if (restored['lot'] != null) _lot.text = restored['lot']!;
+      if (restored['defects'] != null) _defects.text = restored['defects']!;
+      if (restored['aql'] != null &&
+          ['1.0', '1.5', '2.5', '4.0'].contains(restored['aql'])) {
+        _aql = restored['aql']!;
+      }
+      if (restored['level'] != null &&
+          ['G1', 'G2', 'G3'].contains(restored['level'])) {
+        _level = restored['level']!;
+      }
+    }
     // Defaults (lot 1000, AQL 2.5, G2) show their result immediately —
     // live, like the generic page.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -493,14 +689,14 @@ class _AqlPageState extends ConsumerState<AqlPage> {
 
   /// Silent live recompute: no history, no snackbar — typing or changing
   /// a dropdown updates the sample/accept/reject numbers on the spot.
-  /// An unparseable lot size clears the result instead of crashing.
+  /// An unparseable lot size clears the result and flags the Bangla
+  /// invalid-input message instead of crashing.
   void _recompute() {
     final lot = int.tryParse(_lot.text.trim());
-    if (lot == null) {
-      if (_result != null) setState(() => _result = null);
-      return;
-    }
-    setState(() => _result = getAqlResult(lot, _aql, _level));
+    setState(() {
+      _lotInvalid = _lot.text.trim().isNotEmpty && lot == null;
+      _result = lot == null ? null : getAqlResult(lot, _aql, _level);
+    });
   }
 
   void _calculate(bool isBn) {
@@ -514,6 +710,12 @@ class _AqlPageState extends ConsumerState<AqlPage> {
               summary:
                   'Lot ${_lot.text.trim()} • AQL $_aql • Sample ${_result!.sample} • Ac ${_result!.accept} / Re ${_result!.reject}',
               at: DateTime.now(),
+              inputs: {
+                'lot': _lot.text.trim(),
+                'defects': _defects.text.trim(),
+                'aql': _aql,
+                'level': _level,
+              },
             ),
             prefs,
           );
@@ -537,6 +739,26 @@ class _AqlPageState extends ConsumerState<AqlPage> {
               label: tr('lotSize', isBn),
               controller: _lot,
               onChanged: (_) => _recompute()),
+          if (_lotInvalid) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline,
+                    size: 18, color: Theme.of(context).colorScheme.error),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr('invalidInput', isBn),
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 13,
+                        height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             initialValue: _aql,
@@ -642,6 +864,13 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                       : '❌ Defects found ($found) exceed Accept — lot fails.'),
             ),
           ],
+          const SizedBox(height: 16),
+          ReportErrorButton(
+            calculatorName: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
+            isBn: isBn,
+            details:
+                'Lot ${_lot.text.trim()} • AQL $_aql • Level $_level • Defects ${_defects.text.trim()}',
+          ),
         ],
       ),
     );
@@ -707,6 +936,12 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
+          // The formula was missing on this page — every calculator page
+          // shows one, so the conversion factors live here.
+          const FormulaBox(
+              text:
+                  '1 m = 1.0936 yd  •  1 yd = 0.9144 m  •  1 cm = 0.3937 in  •  1 in = 2.54 cm  •  1 kg = 2.2046 lb  •  1 lb = 0.4536 kg  •  1 g = 0.0353 oz  •  °F = °C × 9/5 + 32'),
+          const SizedBox(height: 16),
           DropdownButtonFormField<String>(
             initialValue: _type,
             decoration: InputDecoration(labelText: tr('unitType', isBn)),
@@ -780,6 +1015,12 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
                     value: out.toStringAsFixed(2))
               ],
             ),
+          const SizedBox(height: 16),
+          ReportErrorButton(
+            calculatorName: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter',
+            isBn: isBn,
+            details: '${_value.text.trim()} $_dir',
+          ),
         ],
       ),
     );

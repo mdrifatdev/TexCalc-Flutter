@@ -99,7 +99,7 @@ final List<CalcDef> allCalculators = [
     inputs: const [
       CalcInput(key: 'tf', labelBn: 'টুইস্ট ফ্যাক্টর', labelEn: 'Twist Factor', defaultValue: 4.5),
       CalcInput(key: 'ne', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'tpi', labelBn: 'TPI (TF বের করতে)', labelEn: 'TPI (to find TF)', defaultValue: 24),
+      CalcInput(key: 'tpi', labelBn: 'TPI (TF বের করতে)', labelEn: 'TPI (to find TF)', unit: '/inch', defaultValue: 24),
     ],
     compute: (v, _) => [
       r('TPI মান', 'TPI', SpinningFormulas.tpi(v['tf']!, v['ne']!)),
@@ -285,9 +285,9 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'GSM = (EPI/WarpNe + PPI/WeftNe) × 23.25 × Crimp',
     formulaEn: 'GSM = (EPI/WarpNe + PPI/WeftNe) × 23.25 × Crimp',
     inputs: const [
-      CalcInput(key: 'epi', labelBn: 'EPI', labelEn: 'EPI', defaultValue: 100),
+      CalcInput(key: 'epi', labelBn: 'EPI', labelEn: 'EPI', unit: '/inch', defaultValue: 100),
       CalcInput(key: 'warpNe', labelBn: 'ওয়ার্প কাউন্ট (Ne)', labelEn: 'Warp Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', defaultValue: 80),
+      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
       CalcInput(key: 'weftNe', labelBn: 'ওয়েফট কাউন্ট (Ne)', labelEn: 'Weft Count (Ne)', defaultValue: 30),
       CalcInput(key: 'crimp', labelBn: 'ক্রিম্প ফ্যাক্টর', labelEn: 'Crimp Factor', defaultValue: 1.05),
       CalcInput(key: 'epd', labelBn: 'প্রতি ডেন্টে সুতা', labelEn: 'Ends per Dent', defaultValue: 2),
@@ -306,11 +306,11 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Width = Total Ends / EPI  •  Warp Wt (kg) = (EPI × W × L × 0.454) / (Ne × 840)',
     inputs: const [
       CalcInput(key: 'ends', labelBn: 'মোট এন্ড সংখ্যা', labelEn: 'Total Ends', defaultValue: 5000),
-      CalcInput(key: 'epi', labelBn: 'EPI', labelEn: 'EPI', defaultValue: 100),
+      CalcInput(key: 'epi', labelBn: 'EPI', labelEn: 'EPI', unit: '/inch', defaultValue: 100),
       CalcInput(key: 'width', labelBn: 'প্রস্থ (ইঞ্চি)', labelEn: 'Width (inch)', defaultValue: 60),
       CalcInput(key: 'length', labelBn: 'দৈর্ঘ্য (গজ)', labelEn: 'Length (yards)', defaultValue: 100),
       CalcInput(key: 'warpNe', labelBn: 'ওয়ার্প কাউন্ট (Ne)', labelEn: 'Warp Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', defaultValue: 80),
+      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
       CalcInput(key: 'weftNe', labelBn: 'ওয়েফট কাউন্ট (Ne)', labelEn: 'Weft Count (Ne)', defaultValue: 30),
       CalcInput(key: 'yarnLen', labelBn: 'সুতার দৈর্ঘ্য (cm)', labelEn: 'Yarn Length (cm)', defaultValue: 105),
       CalcInput(key: 'fabricLen', labelBn: 'কাপড়ের দৈর্ঘ্য (cm)', labelEn: 'Fabric Length (cm)', defaultValue: 100),
@@ -334,7 +334,7 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'target', labelBn: 'লক্ষ্য প্রডাকশন', labelEn: 'Target Production', defaultValue: 100),
       CalcInput(key: 'ppm', labelBn: 'PPM (পিকস/মিনিট)', labelEn: 'PPM (picks/min)', defaultValue: 200),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/দিন', labelEn: 'Hours/day', defaultValue: 24),
-      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', defaultValue: 80),
+      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
       CalcInput(key: 'rpm', labelBn: 'লুম RPM', labelEn: 'Loom RPM', defaultValue: 220),
     ],
     compute: (v, _) => [
@@ -371,7 +371,7 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Length (m) = Weight (kg) × 1000 / (GSM × Width)  •  oz/yd² = GSM / 33.906',
     inputs: const [
       CalcInput(key: 'weight', labelBn: 'রোল ওজন (কেজি)', labelEn: 'Roll Weight (kg)', defaultValue: 100),
-      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', defaultValue: 180),
+      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
       CalcInput(key: 'width', labelBn: 'প্রস্থ (মিটার)', labelEn: 'Width (m)', defaultValue: 1.5),
     ],
     compute: (v, _) => [
@@ -445,14 +445,14 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'Cover Factor = EPI/√WarpNe + PPI/√WeftNe  •  পার্থক্য% = (B − A) / A × 100',
     formulaEn: 'Cover Factor = EPI/√WarpNe + PPI/√WeftNe  •  Difference% = (B − A) / A × 100',
     inputs: const [
-      CalcInput(key: 'gsmA', labelBn: 'A — GSM', labelEn: 'A — GSM', defaultValue: 180),
-      CalcInput(key: 'epiA', labelBn: 'A — EPI', labelEn: 'A — EPI', defaultValue: 100),
-      CalcInput(key: 'ppiA', labelBn: 'A — PPI', labelEn: 'A — PPI', defaultValue: 80),
+      CalcInput(key: 'gsmA', labelBn: 'A — GSM', labelEn: 'A — GSM', unit: 'g/m²', defaultValue: 180),
+      CalcInput(key: 'epiA', labelBn: 'A — EPI', labelEn: 'A — EPI', unit: '/inch', defaultValue: 100),
+      CalcInput(key: 'ppiA', labelBn: 'A — PPI', labelEn: 'A — PPI', unit: '/inch', defaultValue: 80),
       CalcInput(key: 'warpA', labelBn: 'A — ওয়ার্প কাউন্ট (Ne)', labelEn: 'A — Warp Count (Ne)', defaultValue: 30),
       CalcInput(key: 'weftA', labelBn: 'A — ওয়েফট কাউন্ট (Ne)', labelEn: 'A — Weft Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'gsmB', labelBn: 'B — GSM', labelEn: 'B — GSM', defaultValue: 200),
-      CalcInput(key: 'epiB', labelBn: 'B — EPI', labelEn: 'B — EPI', defaultValue: 120),
-      CalcInput(key: 'ppiB', labelBn: 'B — PPI', labelEn: 'B — PPI', defaultValue: 90),
+      CalcInput(key: 'gsmB', labelBn: 'B — GSM', labelEn: 'B — GSM', unit: 'g/m²', defaultValue: 200),
+      CalcInput(key: 'epiB', labelBn: 'B — EPI', labelEn: 'B — EPI', unit: '/inch', defaultValue: 120),
+      CalcInput(key: 'ppiB', labelBn: 'B — PPI', labelEn: 'B — PPI', unit: '/inch', defaultValue: 90),
       CalcInput(key: 'warpB', labelBn: 'B — ওয়ার্প কাউন্ট (Ne)', labelEn: 'B — Warp Count (Ne)', defaultValue: 40),
       CalcInput(key: 'weftB', labelBn: 'B — ওয়েফট কাউন্ট (Ne)', labelEn: 'B — Weft Count (Ne)', defaultValue: 40),
     ],
@@ -549,7 +549,7 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'Tex = (GSM × 64.52) / (WPI × CPI × SL)  •  Ne = 590.5 / Tex',
     formulaEn: 'Tex = (GSM × 64.52) / (WPI × CPI × SL)  •  Ne = 590.5 / Tex',
     inputs: const [
-      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', defaultValue: 180),
+      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
       CalcInput(key: 'wpi', labelBn: 'WPI (প্রতি ইঞ্চি)', labelEn: 'WPI (per inch)', defaultValue: 22),
       CalcInput(key: 'cpi', labelBn: 'CPI (প্রতি ইঞ্চি)', labelEn: 'CPI (per inch)', defaultValue: 28),
       CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ (cm)', labelEn: 'Stitch Length (cm)', defaultValue: 0.28),
@@ -768,7 +768,7 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'width', labelBn: 'প্রস্থ (cm)', labelEn: 'Width (cm)', defaultValue: 55),
       CalcInput(key: 'allowL', labelBn: 'দৈর্ঘ্য অ্যালাউন্স (cm)', labelEn: 'Length Allowance (cm)', defaultValue: 5),
       CalcInput(key: 'allowW', labelBn: 'প্রস্থ অ্যালাউন্স (cm)', labelEn: 'Width Allowance (cm)', defaultValue: 5),
-      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', defaultValue: 180),
+      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
       CalcInput(key: 'pattern', labelBn: 'প্যাটার্ন এরিয়া', labelEn: 'Pattern Area', defaultValue: 85),
       CalcInput(key: 'marker', labelBn: 'মার্কার এরিয়া', labelEn: 'Marker Area', defaultValue: 100),
     ],
@@ -861,7 +861,7 @@ final List<CalcDef> allCalculators = [
     inputs: const [
       CalcInput(key: 'seam', labelBn: 'সিম লেংথ (মিটার)', labelEn: 'Seam Length (m)', defaultValue: 5),
       CalcInput(key: 'factor', labelBn: 'স্টিচ ফ্যাক্টর (× সিম)', labelEn: 'Stitch Factor (× seam)', defaultValue: 2.5),
-      CalcInput(key: 'spi', labelBn: 'SPI', labelEn: 'SPI', defaultValue: 12),
+      CalcInput(key: 'spi', labelBn: 'SPI', labelEn: 'SPI', unit: '/inch', defaultValue: 12),
       CalcInput(key: 'waste', labelBn: 'ওয়েস্ট (%)', labelEn: 'Wastage (%)', defaultValue: 15),
       CalcInput(key: 'qty', labelBn: 'অর্ডার পরিমাণ (পিস)', labelEn: 'Order Quantity (pcs)', defaultValue: 1000),
       CalcInput(key: 'tex', labelBn: 'সুতার Tex', labelEn: 'Thread Tex', defaultValue: 30),
@@ -894,7 +894,7 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'finishing', labelBn: 'ফিনিশিং কস্ট (প্রতি কেজি)', labelEn: 'Finishing Cost (per kg)', defaultValue: 20),
       CalcInput(key: 'overhead', labelBn: 'ওভারহেড (%)', labelEn: 'Overhead (%)', defaultValue: 10),
       CalcInput(key: 'profit', labelBn: 'প্রফিট (%)', labelEn: 'Profit (%)', defaultValue: 10),
-      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', defaultValue: 180),
+      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
       CalcInput(key: 'width', labelBn: 'প্রস্থ (মিটার)', labelEn: 'Width (m)', defaultValue: 1.5),
     ],
     compute: (v, _) {
@@ -973,8 +973,8 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'yards', labelBn: 'মোট গজ', labelEn: 'Total Yards', defaultValue: 200),
       CalcInput(key: 'before', labelBn: 'আগের দৈর্ঘ্য', labelEn: 'Length Before', defaultValue: 100),
       CalcInput(key: 'after', labelBn: 'পরের দৈর্ঘ্য', labelEn: 'Length After', defaultValue: 97),
-      CalcInput(key: 'actualGsm', labelBn: 'প্রকৃত GSM', labelEn: 'Actual GSM', defaultValue: 185),
-      CalcInput(key: 'nominalGsm', labelBn: 'নমিনাল GSM', labelEn: 'Nominal GSM', defaultValue: 180),
+      CalcInput(key: 'actualGsm', labelBn: 'প্রকৃত GSM', labelEn: 'Actual GSM', unit: 'g/m²', defaultValue: 185),
+      CalcInput(key: 'nominalGsm', labelBn: 'নমিনাল GSM', labelEn: 'Nominal GSM', unit: 'g/m²', defaultValue: 180),
       CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ (ইঞ্চি)', labelEn: 'Fabric Width (inch)', defaultValue: 60),
     ],
     compute: (v, _) {
@@ -1048,7 +1048,7 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'speed', labelBn: 'মেশিন স্পিড (মিটার/মিনিট)', labelEn: 'Machine Speed (m/min)', defaultValue: 40),
       CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 80),
       CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ (মিটার)', labelEn: 'Fabric Width (m)', defaultValue: 1.6),
-      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', defaultValue: 180),
+      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/শিফট', labelEn: 'Hours/shift', defaultValue: 8),
     ],
     compute: (v, _) {
@@ -1067,7 +1067,7 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'GSM After = GSM Before × (1 + Wt%) / ((1 − L%) × (1 − W%))',
     formulaEn: 'GSM After = GSM Before × (1 + Wt%) / ((1 − L%) × (1 − W%))',
     inputs: const [
-      CalcInput(key: 'gsmBefore', labelBn: 'আগের GSM', labelEn: 'GSM Before', defaultValue: 150),
+      CalcInput(key: 'gsmBefore', labelBn: 'আগের GSM', labelEn: 'GSM Before', unit: 'g/m²', defaultValue: 150),
       CalcInput(key: 'lenShrink', labelBn: 'দৈর্ঘ্য শ্রিংকেজ (%)', labelEn: 'Length Shrinkage (%)', defaultValue: 3),
       CalcInput(key: 'widShrink', labelBn: 'প্রস্থ শ্রিংকেজ (%)', labelEn: 'Width Shrinkage (%)', defaultValue: 2),
       CalcInput(key: 'weightChange', labelBn: 'ওজন পরিবর্তন (%)', labelEn: 'Weight Change (%)', defaultValue: 5),

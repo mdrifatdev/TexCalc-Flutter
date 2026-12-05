@@ -65,6 +65,85 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   /// scroll it into view.
   final _formulaKey = GlobalKey<FormulaBoxState>();
 
+  /// Drives the sticky strip (v1.0.21): with the result card at the top
+  /// of the page, a permanently visible strip would duplicate it — so
+  /// the strip shows only once the result card has scrolled out of view.
+  final _scrollController = ScrollController();
+
+  /// The result card, so the strip can tell when it has scrolled away.
+  final _resultCardKey = GlobalKey();
+
+  /// Whether the sticky strip is currently shown.
+  bool _stripVisible = false;
+
+  /// The result card's bottom edge in ListView coordinates, last seen
+  /// while the card was still in the tree. The ListView disposes the
+  /// card once it scrolls far out of view, so the strip check cannot
+  /// always measure the card live — it falls back to this position.
+  double? _cardBottomInList;
+
+  /// Schedules one post-frame strip check (coalesced: a drag fires many
+  /// scroll notifications, but only one check per frame is needed).
+  bool _stripCheckScheduled = false;
+  void _scheduleStripCheck() {
+    if (_stripCheckScheduled) return;
+    _stripCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _stripCheckScheduled = false;
+      _updateStripVisibility();
+    });
+  }
+
+  /// Shows the strip once the result card has scrolled fully past the
+  /// AppBar, hides it again once the card is back on screen. The "hide"
+  /// line sits 52px (the strip's own height) below the "show" line, so
+  /// the strip appearing — which shifts the list down by 52px — can
+  /// never flip-flop the toggle on its own shift.
+  ///
+  /// The check must run AFTER the frame: the scroll listener fires
+  /// before the new scroll position is laid out, so measuring the card
+  /// there reads its pre-scroll position and the strip never appears.
+  void _updateStripVisibility() {
+    final def = _liveDef;
+    if (!mounted) return;
+    var visible = false;
+    if (def != null &&
+        def.showStickyStrip &&
+        _results != null &&
+        _results!.isNotEmpty) {
+      final appBarBottom =
+          MediaQuery.of(context).padding.top + kToolbarHeight;
+      // The list starts below the AppBar — and below the strip while
+      // it is shown (the strip pushes the list down by its own height).
+      final listTop = appBarBottom + (_stripVisible ? 52 : 0);
+      final offset =
+          _scrollController.hasClients ? _scrollController.offset : 0.0;
+      final box =
+          _resultCardKey.currentContext?.findRenderObject() as RenderBox?;
+      double? bottom;
+      if (box != null && box.hasSize) {
+        bottom = box.localToGlobal(Offset.zero).dy + box.size.height;
+        // Remember the card's position in list coordinates for when
+        // it scrolls out of the tree (see _cardBottomInList).
+        _cardBottomInList = bottom - listTop + offset;
+      } else if (_cardBottomInList != null) {
+        // The card is scrolled out of the tree — derive its global
+        // bottom from its last known list position and the offset.
+        // (Before the first layout there is no known position, so the
+        // strip stays hidden instead of flashing on at scroll 0.)
+        bottom = listTop + (_cardBottomInList! - offset);
+      }
+      if (bottom != null) {
+        if (_stripVisible) {
+          visible = bottom <= appBarBottom + 52;
+        } else {
+          visible = bottom < appBarBottom;
+        }
+      }
+    }
+    if (visible != _stripVisible) setState(() => _stripVisible = visible);
+  }
+
   /// Expands the formula card and scrolls it into view (⋮ menu item).
   void _showFormula() {
     _formulaKey.currentState?.expand();
@@ -80,6 +159,9 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   @override
   void initState() {
     super.initState();
+    // The listener only schedules the check — measuring the card has
+    // to wait for the frame, when the new scroll position is laid out.
+    _scrollController.addListener(_scheduleStripCheck);
     // Calculators whose inputs ship with defaults show their results
     // immediately — no Calculate tap needed on first open.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -89,11 +171,13 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
         _liveDef = def;
         _runLive();
       }
+      _updateStripVisibility();
     });
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _liveTimer?.cancel();
     _autoSaveTimer?.cancel();
     for (final c in _controllers.values) {
@@ -333,11 +417,19 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     // inputs get it (CalcDef.showStickyStrip) — short pages show the
     // result card right below the inputs, so the strip only duplicated
     // the same number. The first result is the main one; the rest stay
-    // in the card below.
+    // in the card below. v1.0.21: the strip shows only once the result
+    // card has scrolled out of view (_stripVisible) — with the result
+    // card at the top of the page, a permanent strip would duplicate it.
     final mainResult =
         def.showStickyStrip && _results != null && _results!.isNotEmpty
             ? _results!.first
             : null;
+    // Re-evaluate the strip after this frame: results, scroll position
+    // or keyboard state may have changed what is on screen.
+    if (def.showStickyStrip) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _updateStripVisibility());
+    }
     // The report link and the ⋮ menu share these prefilled details.
     final reportDetails = [
       for (final input in def.inputs)
@@ -386,7 +478,10 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       ),
       body: Column(
         children: [
-          if (def.showStickyStrip)
+          // v1.0.21: the strip shows only once the result card has
+          // scrolled out of view — at scroll position 0 it would
+          // duplicate the result card that now sits at the top.
+          if (def.showStickyStrip && _stripVisible)
             StickyResultStrip(
               label: mainResult?.label(isBn) ?? tr('result', isBn),
               value: mainResult?.value ?? '—',
@@ -394,14 +489,57 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
             ),
           Expanded(
             child: ListView(
+              controller: _scrollController,
               // 32dp of air at the scroll end so the last card sits
               // fully above the pinned bar (round 5).
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                // Premium category chip.
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
+                // (1) Results FIRST — the result card is the first
+                // thing on the page (v1.0.21 reorder). While no result
+                // exists yet, the error or the live hint takes its place.
+                if (_results != null) ...[
+                  ResultCard(
+                    key: _resultCardKey,
+                    results: _results!,
+                    isBn: isBn,
+                    onCopy: (_) => ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(tr('copied', isBn)))),
+                    onShare: () => _shareResults(def, isBn),
+                  ),
+                ] else if (_errorKey != null) ...[
+                  // Clear Bangla error (e.g. divide by zero) instead of
+                  // the generic hint — every field has text, but the
+                  // values cannot be calculated.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.error_outline,
+                          size: 18, color: scheme.error),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr(_errorKey!, isBn),
+                          style: TextStyle(
+                              color: scheme.error, fontSize: 13, height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  // Guidance state: results appear here live once every
+                  // input has a valid value.
+                  Text(
+                    tr('liveHint', isBn),
+                    style: TextStyle(
+                        color: Theme.of(context).hintColor, fontSize: 13),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                // (2) Calculate card — the inputs, grouped in one card
+                // with the category chip in its header.
+                CalculateCard(
+                  title: tr('calculate', isBn),
+                  trailing: Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
@@ -422,8 +560,27 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                       ],
                     ),
                   ),
+                  children: [
+                    for (var i = 0; i < def.inputs.length; i++) ...[
+                      NumField(
+                          label: def.inputs[i].label(isBn),
+                          controller: _controllerFor(def.inputs[i]),
+                          unit: def.inputs[i].unit),
+                      if (i < def.inputs.length - 1)
+                        const SizedBox(height: 12),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
+                // (3) Related calculators.
+                RelatedCalculators(
+                  currentId: def.id,
+                  isBn: isBn,
+                  onTap: (id) => context.push('/calc/$id'),
+                ),
+                const SizedBox(height: 24),
+                // (4) Formula LAST — collapsible, default collapsed —
+                // with the report link directly under it.
                 FormulaBox(
                   key: _formulaKey,
                   lines: def.formulaLines(isBn),
@@ -433,82 +590,11 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                       : def.formulaNote(isBn),
                   isBn: isBn,
                 ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Container(
-                        width: 4,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
-                          borderRadius: BorderRadius.circular(2),
-                        )),
-                    const SizedBox(width: 8),
-                    Text(tr('inputs', isBn),
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                for (final input in def.inputs) ...[
-                  NumField(
-                      label: input.label(isBn),
-                      controller: _controllerFor(input),
-                      unit: input.unit),
-                  const SizedBox(height: 12),
-                ],
-                if (_results != null) ...[
-                  const SizedBox(height: 8),
-                  ResultCard(
-                    results: _results!,
-                    isBn: isBn,
-                    onCopy: (_) => ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(tr('copied', isBn)))),
-                    onShare: () => _shareResults(def, isBn),
-                  ),
-                ] else if (_errorKey != null) ...[
-                  // Clear Bangla error (e.g. divide by zero) instead of
-                  // the generic hint — every field has text, but the
-                  // values cannot be calculated.
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.error_outline,
-                          size: 18, color: scheme.error),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          tr(_errorKey!, isBn),
-                          style: TextStyle(
-                              color: scheme.error, fontSize: 13, height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ] else ...[
-                  // Guidance state: results appear here live once every
-                  // input has a valid value.
-                  const SizedBox(height: 8),
-                  Text(
-                    tr('liveHint', isBn),
-                    style: TextStyle(
-                        color: Theme.of(context).hintColor, fontSize: 13),
-                  ),
-                ],
-                // Report a wrong formula/result: opens the mail app with
-                // this calculator's name and inputs prefilled.
                 const SizedBox(height: 16),
                 ReportErrorButton(
                   calculatorName: def.title(isBn),
                   isBn: isBn,
                   details: reportDetails,
-                ),
-                const SizedBox(height: 24),
-                RelatedCalculators(
-                  currentId: def.id,
-                  isBn: isBn,
-                  onTap: (id) => context.push('/calc/$id'),
                 ),
               ],
             ),
@@ -874,55 +960,41 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          FormulaBox(
-            key: _formulaKey,
-            lines: const [
-              'Tex = 590.5 / Ne',
-              'Denier = 5315 / Ne',
-              'Nm = Ne × 1.693',
-            ],
-            notes: [
-              isBn
-                  ? 'Tex: ১০০০ মিটার সুতার ওজন (গ্রামে) — সরাসরি পদ্ধতি, সংখ্যা বড় মানে মোটা সুতা'
-                  : 'Tex: weight in grams of 1000 m of yarn — direct system, bigger number means coarser yarn',
-              isBn
-                  ? 'Denier: ৯০০০ মিটার সুতার ওজন (গ্রামে) — সরাসরি পদ্ধতি'
-                  : 'Denier: weight in grams of 9000 m of yarn — direct system',
-              isBn
-                  ? 'Nm (মেট্রিক কাউন্ট): ১ গ্রাম সুতার দৈর্ঘ্য (মিটার) — পরোক্ষ পদ্ধতি, সংখ্যা বড় মানে চিকন সুতা'
-                  : 'Nm (metric count): metres of yarn per gram — indirect system, bigger number means finer yarn',
-            ],
-            note: isBn
-                ? 'Ne (ইংরেজি কাউন্ট): ১ পাউন্ড (৪৫৩.৬ গ্রাম) সুতায় ৮৪০ গজের হাংক কয়টি — পরোক্ষ পদ্ধতি, সংখ্যা বড় মানে চিকন সুতা।'
-                : 'Ne (English count): how many 840-yard hanks weigh one pound (453.6 g) — indirect system, bigger number means finer yarn.',
-            isBn: isBn,
-          ),
-          const SizedBox(height: 12),
-          Text(tr('bidirectionalHint', isBn),
-              style: TextStyle(color: Theme.of(context).hintColor)),
-          const SizedBox(height: 16),
-          // Legend for the computed-field tint.
-          Row(
+          // (1) The four fields ARE the result here (bidirectional):
+          // the calculated values live in the tinted fields, so the
+          // Calculate card — hint, legend and fields — goes first.
+          CalculateCard(
+            title: tr('calculate', isBn),
             children: [
-              Icon(Icons.info_outline, size: 14, color: scheme.primary),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  tr('calculatedHint', isBn),
-                  style: TextStyle(fontSize: 12.5, color: scheme.primary),
-                ),
+              Text(tr('bidirectionalHint', isBn),
+                  style: TextStyle(color: Theme.of(context).hintColor)),
+              const SizedBox(height: 16),
+              // Legend for the computed-field tint.
+              Row(
+                children: [
+                  Icon(Icons.info_outline, size: 14, color: scheme.primary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      tr('calculatedHint', isBn),
+                      style:
+                          TextStyle(fontSize: 12.5, color: scheme.primary),
+                    ),
+                  ),
+                ],
               ),
+              const SizedBox(height: 8),
+              _countField(
+                  'Ne', _ne, isBn ? 'Ne (ইংরেজি কাউন্ট)' : 'Ne (English count)', isBn),
+              _countField('Tex', _tex, isBn ? 'Tex (টেক্স)' : 'Tex', isBn),
+              _countField(
+                  'Denier', _denier, isBn ? 'Denier (ডেনিয়ার)' : 'Denier', isBn),
+              _countField(
+                  'Nm', _nm, isBn ? 'Nm (মেট্রিক কাউন্ট)' : 'Nm (Metric count)', isBn),
             ],
           ),
-          const SizedBox(height: 8),
-          _countField(
-              'Ne', _ne, isBn ? 'Ne (ইংরেজি কাউন্ট)' : 'Ne (English count)', isBn),
-          _countField('Tex', _tex, isBn ? 'Tex (টেক্স)' : 'Tex', isBn),
-          _countField(
-              'Denier', _denier, isBn ? 'Denier (ডেনিয়ার)' : 'Denier', isBn),
-          _countField(
-              'Nm', _nm, isBn ? 'Nm (মেট্রিক কাউন্ট)' : 'Nm (Metric count)', isBn),
           if (_errorKey != null) ...[
+            const SizedBox(height: 16),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -937,9 +1009,8 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-          ] else
-            const SizedBox(height: 16),
+          ],
+          const SizedBox(height: 16),
           // Round 5: the manual save is a small secondary (tonal)
           // button — the silent debounced auto-save already saves
           // valid values to history.
@@ -1019,17 +1090,43 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
                 : 'Tip: Ne 30 gives Tex ≈ 19.68, Denier ≈ 177.17, Nm ≈ 50.79.',
             style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13),
           ),
+          const SizedBox(height: 24),
+          // (3) Related calculators.
+          RelatedCalculators(
+            currentId: 'sp-count',
+            isBn: isBn,
+            onTap: (id) => context.push('/calc/$id'),
+          ),
+          const SizedBox(height: 24),
+          // (4) Formula LAST — collapsible, default collapsed.
+          FormulaBox(
+            key: _formulaKey,
+            lines: const [
+              'Tex = 590.5 / Ne',
+              'Denier = 5315 / Ne',
+              'Nm = Ne × 1.693',
+            ],
+            notes: [
+              isBn
+                  ? 'Tex: ১০০০ মিটার সুতার ওজন (গ্রামে) — সরাসরি পদ্ধতি, সংখ্যা বড় মানে মোটা সুতা'
+                  : 'Tex: weight in grams of 1000 m of yarn — direct system, bigger number means coarser yarn',
+              isBn
+                  ? 'Denier: ৯০০০ মিটার সুতার ওজন (গ্রামে) — সরাসরি পদ্ধতি'
+                  : 'Denier: weight in grams of 9000 m of yarn — direct system',
+              isBn
+                  ? 'Nm (মেট্রিক কাউন্ট): ১ গ্রাম সুতার দৈর্ঘ্য (মিটার) — পরোক্ষ পদ্ধতি, সংখ্যা বড় মানে চিকন সুতা'
+                  : 'Nm (metric count): metres of yarn per gram — indirect system, bigger number means finer yarn',
+            ],
+            note: isBn
+                ? 'Ne (ইংরেজি কাউন্ট): ১ পাউন্ড (৪৫৩.৬ গ্রাম) সুতায় ৮৪০ গজের হাংক কয়টি — পরোক্ষ পদ্ধতি, সংখ্যা বড় মানে চিকন সুতা।'
+                : 'Ne (English count): how many 840-yard hanks weigh one pound (453.6 g) — indirect system, bigger number means finer yarn.',
+            isBn: isBn,
+          ),
           const SizedBox(height: 16),
           ReportErrorButton(
             calculatorName: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion',
             isBn: isBn,
             details: _allCounts,
-          ),
-          const SizedBox(height: 24),
-          RelatedCalculators(
-            currentId: 'sp-count',
-            isBn: isBn,
-            onTap: (id) => context.push('/calc/$id'),
           ),
         ],
       ),
@@ -1266,112 +1363,8 @@ class _AqlPageState extends ConsumerState<AqlPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          FormulaBox(
-            key: _formulaKey,
-            lines: const [
-              'ISO 2859-1 — General Inspection Level II (G2) default'
-            ],
-            isBn: isBn,
-          ),
-          const SizedBox(height: 16),
-          NumField(
-              label: tr('lotSize', isBn),
-              controller: _lot,
-              // Round 5 unit rule: the unit lives inside the field
-              // (suffix), the label is the plain name.
-              unit: 'pcs',
-              onChanged: (_) {
-                _userEdited = true;
-                _recompute();
-              }),
-          if (_lotInvalid) ...[
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.error_outline,
-                    size: 18, color: Theme.of(context).colorScheme.error),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tr('invalidInput', isBn),
-                    style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                        fontSize: 13,
-                        height: 1.4),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            // A fresh key on reset so the dropdown actually shows the
-            // restored value (initialValue is ignored after first build).
-            key: ValueKey('aql-$_aql'),
-            initialValue: _aql,
-            decoration: InputDecoration(labelText: tr('aqlLevel', isBn)),
-            items: ['1.0', '1.5', '2.5', '4.0']
-                .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                .toList(),
-            onChanged: (v) {
-              _aql = v!;
-              _userEdited = true;
-              _recompute();
-            },
-          ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            key: ValueKey('level-$_level'),
-            initialValue: _level,
-            decoration: InputDecoration(labelText: tr('inspectionLevel', isBn)),
-            items: ['G1', 'G2', 'G3']
-                .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                .toList(),
-            onChanged: (v) {
-              _level = v!;
-              _userEdited = true;
-              _recompute();
-            },
-          ),
-          const SizedBox(height: 10),
-          NumField(
-            label: tr('defectsFound', isBn),
-            controller: _defects,
-            onChanged: (_) {
-              // The verdict line below reads this field, so the page
-              // must rebuild as the user types.
-              _userEdited = true;
-              setState(() {});
-              _scheduleAutoSave();
-            },
-          ),
-          const SizedBox(height: 16),
-          // Round 5: the manual save is a small secondary (tonal)
-          // button — the silent debounced auto-save already saves
-          // valid values to history.
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Flexible(
-                child: PressableScale(
-                  child: FilledButton.tonalIcon(
-                      onPressed: () => _calculate(isBn),
-                      icon: const Icon(Icons.history, size: 18),
-                      label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(tr('saveToHistory', isBn)))),
-                ),
-              ),
-              const SizedBox(width: 12),
-              OutlinedButton(
-                onPressed: _reset,
-                child: Text(tr('reset', isBn)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (_result != null)
+          // (1) Results FIRST.
+          if (_result != null) ...[
             ResultCard(
               isBn: isBn,
               onCopy: (_) => ScaffoldMessenger.of(context)
@@ -1399,7 +1392,6 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                         : tr('fail', isBn)),
               ],
             ),
-          if (_result != null) ...[
             const SizedBox(height: 8),
             Text(
               passed
@@ -1410,19 +1402,134 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                       ? '❌ পাওয়া ডিফেক্ট ($found) Accept সংখ্যা ছাড়িয়ে গেছে — লট ফেল।'
                       : '❌ Defects found ($found) exceed Accept — lot fails.'),
             ),
+            const SizedBox(height: 16),
           ],
+          // (2) Calculate card.
+          CalculateCard(
+            title: tr('calculate', isBn),
+            children: [
+              NumField(
+                  label: tr('lotSize', isBn),
+                  controller: _lot,
+                  // Round 5 unit rule: the unit lives inside the field
+                  // (suffix), the label is the plain name.
+                  unit: 'pcs',
+                  onChanged: (_) {
+                    _userEdited = true;
+                    _recompute();
+                  }),
+              if (_lotInvalid) ...[
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.error),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tr('invalidInput', isBn),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontSize: 13,
+                            height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                // A fresh key on reset so the dropdown actually shows the
+                // restored value (initialValue is ignored after first build).
+                key: ValueKey('aql-$_aql'),
+                initialValue: _aql,
+                decoration: InputDecoration(labelText: tr('aqlLevel', isBn)),
+                items: ['1.0', '1.5', '2.5', '4.0']
+                    .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                    .toList(),
+                onChanged: (v) {
+                  _aql = v!;
+                  _userEdited = true;
+                  _recompute();
+                },
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                key: ValueKey('level-$_level'),
+                initialValue: _level,
+                decoration:
+                    InputDecoration(labelText: tr('inspectionLevel', isBn)),
+                items: ['G1', 'G2', 'G3']
+                    .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                    .toList(),
+                onChanged: (v) {
+                  _level = v!;
+                  _userEdited = true;
+                  _recompute();
+                },
+              ),
+              const SizedBox(height: 10),
+              NumField(
+                label: tr('defectsFound', isBn),
+                controller: _defects,
+                onChanged: (_) {
+                  // The verdict line below reads this field, so the page
+                  // must rebuild as the user types.
+                  _userEdited = true;
+                  setState(() {});
+                  _scheduleAutoSave();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Round 5: the manual save is a small secondary (tonal)
+          // button — the silent debounced auto-save already saves
+          // valid values to history.
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Flexible(
+                child: PressableScale(
+                  child: FilledButton.tonalIcon(
+                      onPressed: () => _calculate(isBn),
+                      icon: const Icon(Icons.history, size: 18),
+                      label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(tr('saveToHistory', isBn)))),
+                ),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton(
+                onPressed: _reset,
+                child: Text(tr('reset', isBn)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          // (3) Related calculators.
+          RelatedCalculators(
+            currentId: 'tt-aql',
+            isBn: isBn,
+            onTap: (id) => context.push('/calc/$id'),
+          ),
+          const SizedBox(height: 24),
+          // (4) Formula LAST — collapsible, default collapsed.
+          FormulaBox(
+            key: _formulaKey,
+            lines: const [
+              'ISO 2859-1 — General Inspection Level II (G2) default'
+            ],
+            isBn: isBn,
+          ),
           const SizedBox(height: 16),
           ReportErrorButton(
             calculatorName: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
             isBn: isBn,
             details:
                 'Lot ${_lot.text.trim()} • AQL $_aql • Level $_level • Defects ${_defects.text.trim()}',
-          ),
-          const SizedBox(height: 24),
-          RelatedCalculators(
-            currentId: 'tt-aql',
-            isBn: isBn,
-            onTap: (id) => context.push('/calc/$id'),
           ),
         ],
       ),
@@ -1594,121 +1701,141 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
       ),
       body: Column(
         children: [
-          // Round 5: NO sticky strip here — the result card sits right
-          // below the inputs, so the strip only duplicated the same
-          // number (and its translucent background made the formula
-          // card under it look half-cut).
+          // Round 5: NO sticky strip here — the result card sits at the
+          // top of the list, so the strip would only duplicate the same
+          // number.
           Expanded(
             child: ListView(
               // 32dp of air at the scroll end, like the generic page.
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
-                // The formula was missing on this page — every calculator
-                // page shows one, so the conversion factors live here,
-                // one per line in the collapsible card.
-                FormulaBox(
-                  key: _formulaKey,
-                  lines: const [
-                    '1 m = 1.0936 yd',
-                    '1 yd = 0.9144 m',
-                    '1 cm = 0.3937 in',
-                    '1 in = 2.54 cm',
-                    '1 kg = 2.2046 lb',
-                    '1 lb = 0.4536 kg',
-                    '1 g = 0.0353 oz',
-                    '°F = °C × 9/5 + 32',
-                  ],
+              // (1) Results FIRST.
+              if (out != null) ...[
+                ResultCard(
                   isBn: isBn,
+                  onCopy: (_) => ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr('copied', isBn)))),
+                  onShare: () => _shareUnit(out, isBn),
+                  results: [
+                    CalcResult(
+                        labelBn: 'ফলাফল',
+                        labelEn: 'Result',
+                        value: formatDecimal(out),
+                        // Round 5: the big number carries its unit —
+                        // "109.36 yd", not a bare number.
+                        unit: _dir.split('→').last)
+                  ],
                 ),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            // A fresh key so Reset (and a type change) actually shows
-            // the restored value — initialValue is ignored after the
-            // first build without one.
-            key: ValueKey('type-$_type'),
-            initialValue: _type,
-            decoration: InputDecoration(labelText: tr('unitType', isBn)),
-            items: [
-              DropdownMenuItem(
-                  value: 'length', child: Text(isBn ? 'দৈর্ঘ্য' : 'Length')),
-              DropdownMenuItem(
-                  value: 'weight', child: Text(isBn ? 'ওজন' : 'Weight')),
-              DropdownMenuItem(
-                  value: 'temperature',
-                  child: Text(isBn ? 'তাপমাত্রা' : 'Temperature')),
-            ],
-            onChanged: (nv) => setState(() {
-              _type = nv!;
-              _dir = _dirs[_type]!.first;
-            }),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  key: ValueKey('dir-$_dir'),
-                  initialValue: _dir,
-                  items: _dirs[_type]!
-                      .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                      .toList(),
-                  onChanged: (nv) => setState(() => _dir = nv!),
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Swap From ↔ To in one tap (m→yd becomes yd→m): the
-              // value stays, the result recomputes immediately.
-              IconButton(
-                tooltip: tr('swap', isBn),
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: Icon(Icons.swap_horiz,
-                    size: 26, color: scheme.primary),
-                onPressed: _swapDirection,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          NumField(
-              label: tr('fromValue', isBn),
-              controller: _value,
-              // Round 5 unit rule: the From unit lives inside the
-              // field (suffix), e.g. "100 m".
-              unit: _dir.split('→').first,
-              onChanged: (_) => setState(() {})),
-          const SizedBox(height: 16),
-          if (out != null)
-            ResultCard(
-              isBn: isBn,
-              onCopy: (_) => ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text(tr('copied', isBn)))),
-              onShare: () => _shareUnit(out, isBn),
-              results: [
-                CalcResult(
-                    labelBn: 'ফলাফল',
-                    labelEn: 'Result',
-                    value: formatDecimal(out),
-                    // Round 5: the big number carries its unit —
-                    // "109.36 yd", not a bare number.
-                    unit: _dir.split('→').last)
+                const SizedBox(height: 16),
               ],
-            ),
-          const SizedBox(height: 16),
-          ReportErrorButton(
-            calculatorName: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter',
-            isBn: isBn,
-            details: '${_value.text.trim()} $_dir',
-          ),
-          const SizedBox(height: 24),
-          RelatedCalculators(
-            currentId: 'co-unit',
-            isBn: isBn,
-            onTap: (id) => context.push('/calc/$id'),
-          ),
+              // (2) Calculate card.
+              CalculateCard(
+                title: tr('calculate', isBn),
+                children: [
+                  DropdownButtonFormField<String>(
+                    // A fresh key so Reset (and a type change) actually shows
+                    // the restored value — initialValue is ignored after the
+                    // first build without one.
+                    key: ValueKey('type-$_type'),
+                    initialValue: _type,
+                    // The card is 32dp narrower than the page, so at 2.0x
+                    // the widest item ('তাপমাত্রা', 289px) overflowed the
+                    // button's row by 27px — expand to fill the width.
+                    isExpanded: true,
+                    decoration:
+                        InputDecoration(labelText: tr('unitType', isBn)),
+                    items: [
+                      DropdownMenuItem(
+                          value: 'length',
+                          child: Text(isBn ? 'দৈর্ঘ্য' : 'Length')),
+                      DropdownMenuItem(
+                          value: 'weight',
+                          child: Text(isBn ? 'ওজন' : 'Weight')),
+                      DropdownMenuItem(
+                          value: 'temperature',
+                          child: Text(isBn ? 'তাপমাত্রা' : 'Temperature')),
+                    ],
+                    onChanged: (nv) => setState(() {
+                      _type = nv!;
+                      _dir = _dirs[_type]!.first;
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          key: ValueKey('dir-$_dir'),
+                          initialValue: _dir,
+                          // Same as the type dropdown above: at 2.0x the
+                          // longest direction label overflows the button
+                          // row — expand to fill the width instead.
+                          isExpanded: true,
+                          items: _dirs[_type]!
+                              .map((d) =>
+                                  DropdownMenuItem(value: d, child: Text(d)))
+                              .toList(),
+                          onChanged: (nv) => setState(() => _dir = nv!),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      // Swap From ↔ To in one tap (m→yd becomes yd→m): the
+                      // value stays, the result recomputes immediately.
+                      IconButton(
+                        tooltip: tr('swap', isBn),
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          backgroundColor:
+                              scheme.primary.withValues(alpha: 0.12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                        icon: Icon(Icons.swap_horiz,
+                            size: 26, color: scheme.primary),
+                        onPressed: _swapDirection,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  NumField(
+                      label: tr('fromValue', isBn),
+                      controller: _value,
+                      // Round 5 unit rule: the From unit lives inside the
+                      // field (suffix), e.g. "100 m".
+                      unit: _dir.split('→').first,
+                      onChanged: (_) => setState(() {})),
+                ],
+              ),
+              const SizedBox(height: 24),
+              // (3) Related calculators.
+              RelatedCalculators(
+                currentId: 'co-unit',
+                isBn: isBn,
+                onTap: (id) => context.push('/calc/$id'),
+              ),
+              const SizedBox(height: 24),
+              // (4) Formula LAST — collapsible, default collapsed. The
+              // conversion factors live here, one per line.
+              FormulaBox(
+                key: _formulaKey,
+                lines: const [
+                  '1 m = 1.0936 yd',
+                  '1 yd = 0.9144 m',
+                  '1 cm = 0.3937 in',
+                  '1 in = 2.54 cm',
+                  '1 kg = 2.2046 lb',
+                  '1 lb = 0.4536 kg',
+                  '1 g = 0.0353 oz',
+                  '°F = °C × 9/5 + 32',
+                ],
+                isBn: isBn,
+              ),
+              const SizedBox(height: 16),
+              ReportErrorButton(
+                calculatorName: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter',
+                isBn: isBn,
+                details: '${_value.text.trim()} $_dir',
+              ),
               ],
             ),
           ),

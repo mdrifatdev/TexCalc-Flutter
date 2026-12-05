@@ -391,16 +391,22 @@ class FormulaBoxState extends State<FormulaBox> {
 /// Sticky result strip: a small (52px) bar pinned directly under the
 /// AppBar on single-main-result calculator pages with 3+ inputs (see
 /// CalcDef.showStickyStrip). LEFT the main result label, RIGHT the value
-/// with its unit in small type (so it never wraps). It is NEVER hidden —
-/// before any result exists it shows "—" so the layout never jumps.
-/// Round 5: the background is FULLY OPAQUE (primaryContainer, no alpha)
-/// with a clear bottom border — the old 45% alpha tint let scrolled
-/// content show through the bar, so the formula card under it looked
-/// half-cut. The number fades (AnimatedSwitcher) when the result
+/// with its unit in small type (so it never wraps). It is NEVER hidden
+/// once shown — before any result exists it shows "—" so the layout
+/// never jumps. Round 5: the background is FULLY OPAQUE (primaryContainer,
+/// no alpha) with a clear bottom border — the old 45% alpha tint let
+/// scrolled content show through the bar, so the formula card under it
+/// looked half-cut. The number fades (AnimatedSwitcher) when the result
 /// changes. It sits above the scrollable inputs in the page Column, so
 /// the keyboard opening never covers it. Multi-result calculators
 /// (count conversion) and short 1–2-input pages get no strip — only the
 /// detailed result card.
+/// v1.0.21: with the result card now at the TOP of the page, the strip
+/// would duplicate it at scroll position 0 — so the page shows the
+/// strip only once the result card has scrolled out of view (see
+/// _CalculatorPageState._updateStripVisibility, with hysteresis so the
+/// strip appearing — which shifts the list down by its own height —
+/// can never flip-flop).
 class StickyResultStrip extends StatelessWidget {
   const StickyResultStrip({
     super.key,
@@ -665,6 +671,78 @@ class CalculatorMenu extends StatelessWidget {
       );
 }
 
+/// "Calculate" card: the inputs of a calculator, grouped in one card
+/// under the result card (layout reorder, v1.0.21 — Results first, then
+/// this card, then related calculators, formula last). The header is the
+/// calculator's action ("হিসাব করুন" / "Calculate"); [trailing] is an
+/// optional small chip (the generic page puts the category chip here).
+/// Children are laid out as given — the page controls the spacing
+/// between fields — so the card works for plain inputs, dropdowns and
+/// the bidirectional count fields alike.
+class CalculateCard extends StatelessWidget {
+  const CalculateCard({
+    super.key,
+    required this.title,
+    this.trailing,
+    required this.children,
+  });
+  final String title;
+  final Widget? trailing;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: trailing!,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 16),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class ResultCard extends StatelessWidget {
   const ResultCard(
       {super.key,
@@ -716,10 +794,21 @@ class ResultCard extends StatelessWidget {
                       size: 20, color: scheme.primary),
                 ),
                 const SizedBox(width: 10),
-                Text(isBn ? 'ফলাফল' : 'Result',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold)),
-                const Spacer(),
+                // The title is long in Bangla at 2.0x text scale
+                // ('ফলাফল' ~161px) and would push the Share/Copy
+                // buttons off the card (wv-roll @2.0x, 360dp: +19px).
+                // It takes the remaining space and scales down instead;
+                // the Flexible also pushes the buttons to the right edge
+                // (no Spacer needed).
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(isBn ? 'ফলাফল' : 'Result',
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                  ),
+                ),
                 if (onShare != null) ...[
                   IconButton(
                     tooltip: isBn ? 'শেয়ার' : 'Share',
@@ -770,24 +859,54 @@ class ResultCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
+                        // The value and its unit are separate widgets on
+                        // ONE line — the old single Text ('109.36 yd' at
+                        // 32px) wrapped the unit onto a second line (the
+                        // user's screenshot). The unit is smaller, and
+                        // FittedBox scales long values down instead of
+                        // wrapping them.
                         Flexible(
-                          child: Text(
-                            '${results[i].value}${results[i].unit.isNotEmpty ? ' ${results[i].unit}' : ''}',
-                            textAlign: TextAlign.end,
-                            style: i == 0
-                                ? (emphasized?.headlineLarge ??
-                                        const TextStyle(
-                                            fontSize: 32,
-                                            fontWeight: FontWeight.w700))
-                                    .copyWith(
-                                        color: scheme.primary,
-                                        height: 1.1,
-                                        fontWeight: FontWeight.w700)
-                                : const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    height: 1.1,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Text(
+                                  results[i].value,
+                                  style: i == 0
+                                      ? (emphasized?.headlineLarge ??
+                                              const TextStyle(
+                                                  fontSize: 32,
+                                                  fontWeight:
+                                                      FontWeight.w700))
+                                          .copyWith(
+                                              color: scheme.primary,
+                                              height: 1.1,
+                                              fontWeight: FontWeight.w700)
+                                      : const TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.bold,
+                                          height: 1.1,
+                                        ),
+                                ),
+                                if (results[i].unit.isNotEmpty) ...[
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    results[i].unit,
+                                    style: TextStyle(
+                                      fontSize: i == 0 ? 16 : 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: scheme.primary,
+                                      height: 1.1,
+                                    ),
                                   ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
                       ],

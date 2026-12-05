@@ -50,6 +50,17 @@ Future<ProviderContainer> pumpCalc(
   return container;
 }
 
+/// The result card shows the value and its unit as two separate Texts
+/// on one line (v1.0.21: the old combined '109.36 yd' Text wrapped the
+/// unit onto a second line). Assert both, scoped to the ResultCard.
+void expectResultValue(WidgetTester tester, String value, String unit) {
+  final card = find.byType(ResultCard);
+  expect(find.descendant(of: card, matching: find.text(value)),
+      findsOneWidget);
+  expect(find.descendant(of: card, matching: find.text(unit)),
+      findsOneWidget);
+}
+
 /// The four input fields on the count-converter page, in order
 /// Ne, Tex, Denier, Nm.
 List<TextField> countFields(WidgetTester tester) =>
@@ -60,6 +71,15 @@ void main() {
     testWidgets('generic page shows each formula on its own line',
         (tester) async {
       await pumpCalc(tester, 'sp-strength');
+      // The formula card is last now (v1.0.21 reorder) — scroll it
+      // into view before asserting or tapping its header, and let the
+      // scroll settle before tapping (a fling can move the target).
+      await tester.dragUntilVisible(
+        find.text('সূত্র'),
+        find.byType(ListView),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
       // Default: collapsed — the formulas are hidden, the header is not.
       expect(find.text('সূত্র'), findsOneWidget);
       expect(find.text('RKM = Strength × Ne × 0.0064'), findsNothing);
@@ -80,6 +100,12 @@ void main() {
     testWidgets('count converter formulas are one per line with notes',
         (tester) async {
       await pumpCalc(tester, 'sp-count');
+      await tester.dragUntilVisible(
+        find.text('সূত্র'),
+        find.byType(ListView),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
       expect(find.text('সূত্র'), findsOneWidget);
       expect(find.text('Tex = 590.5 / Ne'), findsNothing);
       await tester.tap(find.text('সূত্র'));
@@ -94,6 +120,12 @@ void main() {
     testWidgets('unit converter lists all 8 conversion lines',
         (tester) async {
       await pumpCalc(tester, 'co-unit');
+      await tester.dragUntilVisible(
+        find.text('সূত্র'),
+        find.byType(ListView),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('সূত্র'));
       await tester.pumpAndSettle();
       expect(find.text('1 m = 1.0936 yd'), findsOneWidget);
@@ -324,6 +356,12 @@ void main() {
     testWidgets('single-result page shows the strip at 52px',
         (tester) async {
       await pumpCalc(tester, 'wv-gsm');
+      // v1.0.21: the strip is hidden at scroll 0 — it would duplicate
+      // the result card that sits at the top. Scroll down until the
+      // card leaves the view, then the strip appears.
+      expect(find.byType(StickyResultStrip), findsNothing);
+      await tester.drag(find.byType(ListView), const Offset(0, -900));
+      await tester.pumpAndSettle();
       final strip = find.byType(StickyResultStrip);
       expect(strip, findsOneWidget);
       expect(tester.getSize(strip).height, 52);
@@ -339,21 +377,31 @@ void main() {
       );
     });
 
-    testWidgets('strip shows "—" when the inputs are cleared',
+    testWidgets('clearing the inputs hides the strip (no result to mirror)',
         (tester) async {
       await pumpCalc(tester, 'wv-gsm');
+      // Scroll just far enough for the result card to leave the view
+      // (the card's bottom is ~293px, so 300px of scroll hides it) —
+      // a full scroll to the bottom would dispose the input fields.
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(find.byType(StickyResultStrip), findsOneWidget);
+      // Clear the first input: no result exists any more, so the
+      // result card — and the strip that mirrors it — disappear.
       await tester.enterText(find.byType(TextField).first, '');
       await tester.pumpAndSettle();
-      final strip = find.byType(StickyResultStrip);
-      expect(strip, findsOneWidget);
-      expect(find.descendant(of: strip, matching: find.text('—')),
-          findsOneWidget);
+      expect(find.byType(StickyResultStrip), findsNothing);
     });
 
     testWidgets('strip stays visible with the keyboard open',
         (tester) async {
       await pumpCalc(tester, 'wv-gsm', bottomInset: 300);
+      // Scroll down so the strip appears (hidden at scroll 0).
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
       expect(find.byType(StickyResultStrip), findsOneWidget);
+      // The strip sits above the scrollable list, so the keyboard
+      // opening never covers it.
       expect(tester.takeException(), isNull);
     });
 
@@ -370,8 +418,9 @@ void main() {
         (tester) async {
       await pumpCalc(tester, 'co-unit');
       expect(find.byType(StickyResultStrip), findsNothing);
-      // The card itself carries the value WITH its unit now.
-      expect(find.text('109.36 yd'), findsOneWidget);
+      // The card itself carries the value WITH its unit now — as two
+      // Texts on one line (see expectResultValue).
+      expectResultValue(tester, '109.36', 'yd');
     });
   });
 
@@ -438,6 +487,9 @@ void main() {
         find.byType(ListView),
         const Offset(0, -400),
       );
+      // Let the scroll settle: dragUntilVisible can leave a fling
+      // running and the tap would miss the moving target.
+      await tester.pumpAndSettle();
       await tester.tap(find.text('টুইস্ট (TPI & TF)'));
       await tester.pumpAndSettle();
       // The twist page's own TPI input proves we arrived there (the
@@ -451,6 +503,14 @@ void main() {
         (tester) async {
       await pumpCalc(tester, 'tt-aql');
       expect(find.byType(FavoriteStarButton), findsOneWidget);
+      // The save row sits below the result + calculate cards now
+      // (v1.0.21 reorder) — scroll it into view first.
+      await tester.dragUntilVisible(
+        find.text('ইতিহাসে সংরক্ষণ করুন'),
+        find.byType(ListView),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
       expect(find.text('ইতিহাসে সংরক্ষণ করুন'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, '2000');
       await tester.pumpAndSettle();

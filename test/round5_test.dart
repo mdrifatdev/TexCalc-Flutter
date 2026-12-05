@@ -74,6 +74,11 @@ void main() {
     testWidgets('strip background is fully opaque (no see-through)',
         (tester) async {
       await pumpCalc(tester, 'wv-gsm');
+      // v1.0.21: the strip is hidden at scroll 0 — scroll down until
+      // the result card leaves the view, then it appears.
+      expect(find.byType(StickyResultStrip), findsNothing);
+      await tester.drag(find.byType(ListView), const Offset(0, -900));
+      await tester.pumpAndSettle();
       final strip = find.byType(StickyResultStrip);
       expect(strip, findsOneWidget);
       // The strip's own Container paints a solid primaryContainer —
@@ -109,6 +114,11 @@ void main() {
     testWidgets('Roll Length keeps the strip; 2-input pages do not',
         (tester) async {
       await pumpCalc(tester, 'wv-roll');
+      // v1.0.21: the strip is hidden at scroll 0 — scroll down so the
+      // result card leaves the view, then it appears.
+      expect(find.byType(StickyResultStrip), findsNothing);
+      await tester.drag(find.byType(ListView), const Offset(0, -900));
+      await tester.pumpAndSettle();
       expect(find.byType(StickyResultStrip), findsOneWidget);
       await pumpCalc(tester, 'sp-doubling');
       expect(find.byType(StickyResultStrip), findsNothing);
@@ -202,8 +212,15 @@ void main() {
       final resetTop = tester.getRect(find.text('রিসেট')).top;
       final listBottom = tester.getRect(find.byType(ListView)).bottom;
       expect(resetTop, greaterThanOrEqualTo(listBottom));
-      // The formula card is fully readable now that the strip is gone.
+      // The formula card is fully readable now that the strip is gone —
+      // it sits last (v1.0.21 reorder), so scroll it into view first.
       expect(find.byType(StickyResultStrip), findsNothing);
+      await tester.dragUntilVisible(
+        find.text('সূত্র'),
+        find.byType(ListView),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
       final header = tester.getRect(find.text('সূত্র'));
       expect(header.top, greaterThan(0));
       await tester.tap(find.text('রিসেট'));
@@ -220,14 +237,15 @@ void main() {
       final field =
           tester.widget<TextField>(find.byType(TextField).first);
       expect(field.decoration?.suffixText, 'm');
-      // The big result number carries its unit too.
-      expect(find.text('109.36 yd'), findsOneWidget);
+      // The big result number carries its unit too (value + unit are
+      // separate Texts on one line — see expectResultValue).
+      expectResultValue(tester, '109.36', 'yd');
     });
 
     testWidgets('swap turns m→yd into yd→m, value preserved',
         (tester) async {
       await pumpCalc(tester, 'co-unit');
-      expect(find.text('109.36 yd'), findsOneWidget);
+      expectResultValue(tester, '109.36', 'yd');
       await tester.tap(find.byIcon(Icons.swap_horiz));
       await tester.pumpAndSettle();
       // Direction flipped, value kept, result recomputed live.
@@ -241,12 +259,12 @@ void main() {
             .decoration?.suffixText,
         'yd',
       );
-      expect(find.text('91.44 m'), findsOneWidget);
+      expectResultValue(tester, '91.44', 'm');
       // Swap back: the original conversion returns.
       await tester.tap(find.byIcon(Icons.swap_horiz));
       await tester.pumpAndSettle();
       expect(find.text('m→yd'), findsOneWidget);
-      expect(find.text('109.36 yd'), findsOneWidget);
+      expectResultValue(tester, '109.36', 'yd');
     });
 
     testWidgets('swap works on g→oz too (oz→g added)', (tester) async {
@@ -260,11 +278,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('g→oz').last);
       await tester.pumpAndSettle();
-      expect(find.text('3.53 oz'), findsOneWidget);
+      expectResultValue(tester, '3.53', 'oz');
       await tester.tap(find.byIcon(Icons.swap_horiz));
       await tester.pumpAndSettle();
       expect(find.text('oz→g'), findsOneWidget);
-      expect(find.text('2834.95 g'), findsOneWidget);
+      expectResultValue(tester, '2834.95', 'g');
     });
   });
 
@@ -343,6 +361,16 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       // Roll Length shows kg, g/m² and m suffixes side by side.
       await pumpCalc(tester, 'wv-roll', textScale: 2.0);
+      expect(tester.takeException(), isNull);
+      // At 2.0x the result card is tall, so the input fields start
+      // below the fold (v1.0.21 reorder) — scroll them into view
+      // before reading their suffixes.
+      await tester.dragUntilVisible(
+        find.text('রোল ওজন'),
+        find.byType(ListView),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       final fields = tester.widgetList<TextField>(find.byType(TextField));
       expect(fields.map((f) => f.decoration?.suffixText).toList(),

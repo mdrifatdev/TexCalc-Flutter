@@ -204,13 +204,25 @@ void main() {
   });
 
   group('save button + auto-save', () {
-    testWidgets('blue "ইতিহাসে সংরক্ষণ করুন" button saves to history',
+    // Round 5: the manual save is a SMALL secondary (tonal) button now
+    // — no longer the full-width primary blue button — because the
+    // silent auto-save already covers history. FilledButton.tonalIcon
+    // builds a _FilledButtonWithIcon subtype, so byType(FilledButton)
+    // (exact-type match) cannot find it — match with `is` instead.
+    testWidgets('secondary tonal "ইতিহাসে সংরক্ষণ করুন" button saves to history',
         (tester) async {
       final container = await pumpCalc(tester, 'sp-strength');
       expect(container.read(historyProvider), isEmpty);
-      final button = find.widgetWithText(FilledButton, 'ইতিহাসে সংরক্ষণ করুন');
+      final button = find.ancestor(
+        of: find.text('ইতিহাসে সংরক্ষণ করুন'),
+        matching: find.byWidgetPredicate((w) => w is FilledButton),
+      );
       expect(button, findsOneWidget);
-      await tester.tap(button);
+      // Smaller than the old full-width bar button (800px test surface).
+      expect(tester.getSize(button).width, lessThan(400));
+      expect(find.descendant(of: button, matching: find.byIcon(Icons.history)),
+          findsOneWidget);
+      await tester.tap(find.text('ইতিহাসে সংরক্ষণ করুন'));
       await tester.pumpAndSettle();
       expect(find.text('ইতিহাসে সংরক্ষিত হয়েছে'), findsOneWidget);
       expect(container.read(historyProvider), hasLength(1));
@@ -288,7 +300,9 @@ void main() {
         (tester) async {
       final container = await pumpCalc(tester, 'sp-strength');
       expect(find.text('23.04'), findsWidgets);
-      await tester.tap(find.byTooltip('দশমিক স্থান'));
+      // Round 5: the ⋮ menu is one clear menu now (tooltip 'মেনু'),
+      // with the decimals section inside it.
+      await tester.tap(find.byTooltip('মেনু'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('3 দশমিক ঘর'));
       await tester.pumpAndSettle();
@@ -350,12 +364,14 @@ void main() {
       expect(find.byType(StickyResultStrip), findsNothing);
     });
 
-    testWidgets('unit converter gets the strip (one result)', (tester) async {
+    // Round 5: the unit converter has NO strip — its result card sits
+    // right below the inputs, so the strip only duplicated the number.
+    testWidgets('unit converter has no strip (result card is the result)',
+        (tester) async {
       await pumpCalc(tester, 'co-unit');
-      final strip = find.byType(StickyResultStrip);
-      expect(strip, findsOneWidget);
-      expect(find.descendant(of: strip, matching: find.text('109.36')),
-          findsOneWidget);
+      expect(find.byType(StickyResultStrip), findsNothing);
+      // The card itself carries the value WITH its unit now.
+      expect(find.text('109.36 yd'), findsOneWidget);
     });
   });
 

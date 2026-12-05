@@ -447,8 +447,17 @@ Widget _menuRow({
     children: [
       Icon(icon, size: 20, color: scheme.onSurface),
       const SizedBox(width: 12),
-      Text(label),
-      const Spacer(),
+      // Expanded + ellipsis: at 2.0x text scale the Bangla labels
+      // ('ফিডব্যাক দিন' ≈ 250px) overflow the 280dp-capped menu by
+      // 47px. The label shows fully at 1.0x and is cut, never crashed,
+      // at large scales; the check stays flush right.
+      Expanded(
+        child: Text(
+          label,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
       if (checked)
         Icon(Icons.check, size: 18, color: scheme.primary)
       else

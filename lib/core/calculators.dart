@@ -86,6 +86,13 @@ class CalcDef {
   /// comparisons, multi-metric dashboards) where no single result is
   /// the headline — those show no strip, only the detailed result card.
   final bool hasMainResult;
+  /// The strip also needs a page LONG enough for the result to scroll
+  /// away: only calculators with 3+ inputs get it (round 5 — the Unit
+  /// Converter and other 1–2-input pages show the result card right
+  /// below the inputs, so the strip only duplicated the same number).
+  /// Roll Length (3 inputs) keeps it; 2-input pages (Traveler Speed,
+  /// Yarn Doubling, Sample GSM, Repeat) and 1-input pages lose it.
+  bool get showStickyStrip => hasMainResult && inputs.length >= 3;
   String title(bool isBn) => isBn ? titleBn : titleEn;
   String formula(bool isBn) => isBn ? formulaBn : formulaEn;
   List<String> formulaNotes(bool isBn) =>
@@ -153,7 +160,7 @@ final List<CalcDef> allCalculators = [
     hasMainResult: false,
     inputs: const [
       CalcInput(key: 'tf', labelBn: 'টুইস্ট ফ্যাক্টর', labelEn: 'Twist Factor', defaultValue: 4.5),
-      CalcInput(key: 'ne', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'ne', labelBn: 'কাউন্ট', labelEn: 'Count', unit: 'Ne', defaultValue: 30),
       CalcInput(key: 'tpi', labelBn: 'TPI (TF বের করতে)', labelEn: 'TPI (to find TF)', unit: '/inch', defaultValue: 24),
     ],
     compute: (v, _) => [
@@ -170,8 +177,8 @@ final List<CalcDef> allCalculators = [
     formulaNoteEn: 'RKM: yarn strength as breaking length in km; CSP: count × strength — the lea strength total',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'strength', labelBn: 'স্ট্রেনথ (lbs)', labelEn: 'Strength (lbs)', defaultValue: 120),
-      CalcInput(key: 'count', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'strength', labelBn: 'স্ট্রেনথ', labelEn: 'Strength', unit: 'lbs', defaultValue: 120),
+      CalcInput(key: 'count', labelBn: 'কাউন্ট', labelEn: 'Count', unit: 'Ne', defaultValue: 30),
     ],
     compute: (v, _) => [
       r('RKM মান', 'RKM', SpinningFormulas.yarnRkm(v['strength']!, v['count']!)),
@@ -186,10 +193,10 @@ final List<CalcDef> allCalculators = [
     formulaNoteBn: 'এক শিফটে একটি স্পিন্ডল কত কেজি সুতা দেবে — গতি, টুইস্ট, কাউন্ট ও এফিশিয়েন্সি থেকে',
     formulaNoteEn: 'Kilograms one spindle produces in a shift — from speed, twist, count and efficiency',
     inputs: const [
-      CalcInput(key: 'speed', labelBn: 'স্পিন্ডল গতি (RPM)', labelEn: 'Spindle Speed (RPM)', defaultValue: 18000),
+      CalcInput(key: 'speed', labelBn: 'স্পিন্ডল গতি', labelEn: 'Spindle Speed', unit: 'RPM', defaultValue: 18000),
       CalcInput(key: 'tf', labelBn: 'টুইস্ট ফ্যাক্টর', labelEn: 'Twist Factor', defaultValue: 4.5),
-      CalcInput(key: 'count', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 95),
+      CalcInput(key: 'count', labelBn: 'কাউন্ট', labelEn: 'Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 95),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/শিফট', labelEn: 'Hours/shift', defaultValue: 8),
       CalcInput(key: 'hank', labelBn: 'হাংক (ওজন বের করতে)', labelEn: 'Hanks (to weigh)', defaultValue: 10),
     ],
@@ -213,10 +220,10 @@ final List<CalcDef> allCalculators = [
     inputs: const [
       CalcInput(key: 'feed', labelBn: 'ফিড কাউন্ট', labelEn: 'Feed Count', defaultValue: 1),
       CalcInput(key: 'delivery', labelBn: 'ডেলিভারি কাউন্ট', labelEn: 'Delivery Count', defaultValue: 8),
-      CalcInput(key: 'fiberA', labelBn: 'ফাইবার A ওজন (কেজি)', labelEn: 'Fibre A weight (kg)', defaultValue: 60),
-      CalcInput(key: 'total', labelBn: 'মোট ওজন (কেজি)', labelEn: 'Total weight (kg)', defaultValue: 100),
-      CalcInput(key: 'input', labelBn: 'ইনপুট ওজন (কেজি)', labelEn: 'Input weight (kg)', defaultValue: 100),
-      CalcInput(key: 'output', labelBn: 'আউটপুট ওজন (কেজি)', labelEn: 'Output weight (kg)', defaultValue: 92),
+      CalcInput(key: 'fiberA', labelBn: 'ফাইবার A ওজন', labelEn: 'Fibre A weight', unit: 'kg', defaultValue: 60),
+      CalcInput(key: 'total', labelBn: 'মোট ওজন', labelEn: 'Total weight', unit: 'kg', defaultValue: 100),
+      CalcInput(key: 'input', labelBn: 'ইনপুট ওজন', labelEn: 'Input weight', unit: 'kg', defaultValue: 100),
+      CalcInput(key: 'output', labelBn: 'আউটপুট ওজন', labelEn: 'Output weight', unit: 'kg', defaultValue: 92),
     ],
     compute: (v, _) => [
       r('ড্রাফট', 'Draft', SpinningFormulas.draft(v['feed']!, v['delivery']!)),
@@ -234,10 +241,10 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Roving Hank = (Length × 453.6) / (840 × Weight)  •  Bobbin Wt (g) = Length / (840 × Ne) × 453.6',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'weight', labelBn: 'রোভিং ওজন (গ্রাম)', labelEn: 'Roving Weight (g)', defaultValue: 500),
-      CalcInput(key: 'length', labelBn: 'রোভিং দৈর্ঘ্য (গজ)', labelEn: 'Roving Length (yards)', defaultValue: 1000),
-      CalcInput(key: 'yarnLen', labelBn: 'সুতার দৈর্ঘ্য (গজ)', labelEn: 'Yarn Length (yards)', defaultValue: 1000),
-      CalcInput(key: 'count', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'weight', labelBn: 'রোভিং ওজন', labelEn: 'Roving Weight', unit: 'g', defaultValue: 500),
+      CalcInput(key: 'length', labelBn: 'রোভিং দৈর্ঘ্য', labelEn: 'Roving Length', unit: 'yd', defaultValue: 1000),
+      CalcInput(key: 'yarnLen', labelBn: 'সুতার দৈর্ঘ্য', labelEn: 'Yarn Length', unit: 'yd', defaultValue: 1000),
+      CalcInput(key: 'count', labelBn: 'কাউন্ট', labelEn: 'Count', unit: 'Ne', defaultValue: 30),
     ],
     compute: (v, _) => [
       r('রোভিং হাংক', 'Roving Hank', SpinningFormulas.rovingHank(v['weight']!, v['length']!)),
@@ -252,8 +259,8 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Dia (mm) = 0.907 / √Ne  •  Ne = (0.907 / Dia)²',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'ne', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'dia', labelBn: 'ডায়ামিটার (mm)', labelEn: 'Diameter (mm)', defaultValue: 0.166),
+      CalcInput(key: 'ne', labelBn: 'কাউন্ট', labelEn: 'Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'dia', labelBn: 'ডায়ামিটার', labelEn: 'Diameter', unit: 'mm', defaultValue: 0.166),
     ],
     compute: (v, _) => [
       r('সুতার ডায়ামিটার (mm)', 'Yarn Diameter (mm)',
@@ -267,8 +274,8 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'Speed (m/s) = π × Ring Dia (mm) × RPM / 60,000  •  m/min = π × Dia × RPM / 1000',
     formulaEn: 'Speed (m/s) = π × Ring Dia (mm) × RPM / 60,000  •  m/min = π × Dia × RPM / 1000',
     inputs: const [
-      CalcInput(key: 'rpm', labelBn: 'স্পিন্ডল গতি (RPM)', labelEn: 'Spindle Speed (RPM)', defaultValue: 18000),
-      CalcInput(key: 'ringDia', labelBn: 'রিং ডায়ামিটার (mm)', labelEn: 'Ring Diameter (mm)', defaultValue: 42),
+      CalcInput(key: 'rpm', labelBn: 'স্পিন্ডল গতি', labelEn: 'Spindle Speed', unit: 'RPM', defaultValue: 18000),
+      CalcInput(key: 'ringDia', labelBn: 'রিং ডায়ামিটার', labelEn: 'Ring Diameter', unit: 'mm', defaultValue: 42),
     ],
     compute: (v, _) {
       final ms = SpinningFormulas.travelerSpeedMs(v['rpm']!, v['ringDia']!);
@@ -290,10 +297,10 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Yarn Cost/kg = Cotton Price / (1 − Waste%) + Conversion + Overhead',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'cotton', labelBn: 'কটন দাম (প্রতি কেজি)', labelEn: 'Cotton Price (per kg)', defaultValue: 200),
-      CalcInput(key: 'waste', labelBn: 'ওয়েস্ট (%)', labelEn: 'Waste (%)', defaultValue: 8),
-      CalcInput(key: 'conversion', labelBn: 'কনভার্সন কস্ট (প্রতি কেজি)', labelEn: 'Conversion Cost (per kg)', defaultValue: 40),
-      CalcInput(key: 'overhead', labelBn: 'ওভারহেড (প্রতি কেজি)', labelEn: 'Overhead (per kg)', defaultValue: 10),
+      CalcInput(key: 'cotton', labelBn: 'কটন দাম', labelEn: 'Cotton Price', unit: 'per kg', defaultValue: 200),
+      CalcInput(key: 'waste', labelBn: 'ওয়েস্ট', labelEn: 'Waste', unit: '%', defaultValue: 8),
+      CalcInput(key: 'conversion', labelBn: 'কনভার্সন কস্ট', labelEn: 'Conversion Cost', unit: 'per kg', defaultValue: 40),
+      CalcInput(key: 'overhead', labelBn: 'ওভারহেড', labelEn: 'Overhead', unit: 'per kg', defaultValue: 10),
     ],
     compute: (v, _) => [
       r('সুতায় কটন কস্ট (প্রতি কেজি)', 'Cotton Cost in Yarn (per kg)',
@@ -311,8 +318,8 @@ final List<CalcDef> allCalculators = [
     formulaNotesEn: ['Tex: weight in grams of 1000 m of yarn', 'Ne (English count): 840-yard hanks per pound', 'Denier: weight in grams of 9000 m of yarn', 'Nm: metres of yarn per gram'],
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'length', labelBn: 'স্যাম্পল দৈর্ঘ্য (মিটার)', labelEn: 'Sample Length (m)', defaultValue: 100),
-      CalcInput(key: 'weight', labelBn: 'স্যাম্পল ওজন (গ্রাম)', labelEn: 'Sample Weight (g)', defaultValue: 2),
+      CalcInput(key: 'length', labelBn: 'স্যাম্পল দৈর্ঘ্য', labelEn: 'Sample Length', unit: 'm', defaultValue: 100),
+      CalcInput(key: 'weight', labelBn: 'স্যাম্পল ওজন', labelEn: 'Sample Weight', unit: 'g', defaultValue: 2),
     ],
     compute: (v, _) {
       final c = SpinningFormulas.sampleCount(v['length']!, v['weight']!);
@@ -332,8 +339,8 @@ final List<CalcDef> allCalculators = [
     formulaNotesBn: ['পরোক্ষ পদ্ধতিতে (Ne, Nm) ডাবলিংয়ে কাউন্ট এভাবে মেলে', 'সরাসরি পদ্ধতিতে (Tex, Denier) কাউন্ট যোগ হয়', 'প্রতিটি সুতার ভর-অংশ তার Tex অনুযায়ী'],
     formulaNotesEn: ['Indirect systems (Ne, Nm) combine this way when doubled', 'Direct systems (Tex, Denier) simply add up', 'Each component\'s mass share follows its Tex'],
     inputs: const [
-      CalcInput(key: 'ne1', labelBn: 'প্রথম সুতার কাউন্ট (Ne)', labelEn: 'First Yarn Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'ne2', labelBn: 'দ্বিতীয় সুতার কাউন্ট (Ne)', labelEn: 'Second Yarn Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'ne1', labelBn: 'প্রথম সুতার কাউন্ট', labelEn: 'First Yarn Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'ne2', labelBn: 'দ্বিতীয় সুতার কাউন্ট', labelEn: 'Second Yarn Count', unit: 'Ne', defaultValue: 30),
     ],
     compute: (v, _) {
       final res = SpinningFormulas.doublingResultantNe(v['ne1']!, v['ne2']!);
@@ -356,10 +363,10 @@ final List<CalcDef> allCalculators = [
     formulaNoteBn: 'GSM: প্রতি বর্গমিটার কাপড়ের ওজন (গ্রাম) — ক্রিম্প ফ্যাক্টর সুতার ঢেউয়ের জন্য',
     formulaNoteEn: 'GSM: fabric weight in grams per square metre — the crimp factor accounts for yarn waviness',
     inputs: const [
-      CalcInput(key: 'epi', labelBn: 'EPI (এন্ডস/ইঞ্চি)', labelEn: 'EPI (ends/inch)', unit: '/inch', defaultValue: 100),
-      CalcInput(key: 'warpNe', labelBn: 'ওয়ার্প কাউন্ট (Ne)', labelEn: 'Warp Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'ppi', labelBn: 'PPI (পিকস/ইঞ্চি)', labelEn: 'PPI (picks/inch)', unit: '/inch', defaultValue: 80),
-      CalcInput(key: 'weftNe', labelBn: 'ওয়েফট কাউন্ট (Ne)', labelEn: 'Weft Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'epi', labelBn: 'EPI', labelEn: 'EPI', unit: '/inch', defaultValue: 100),
+      CalcInput(key: 'warpNe', labelBn: 'ওয়ার্প কাউন্ট', labelEn: 'Warp Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
+      CalcInput(key: 'weftNe', labelBn: 'ওয়েফট কাউন্ট', labelEn: 'Weft Count', unit: 'Ne', defaultValue: 30),
       CalcInput(key: 'crimp', labelBn: 'ক্রিম্প ফ্যাক্টর', labelEn: 'Crimp Factor', defaultValue: 1.05),
       CalcInput(key: 'epd', labelBn: 'প্রতি ডেন্টে সুতা', labelEn: 'Ends per Dent', defaultValue: 2),
     ],
@@ -378,14 +385,14 @@ final List<CalcDef> allCalculators = [
     hasMainResult: false,
     inputs: const [
       CalcInput(key: 'ends', labelBn: 'মোট এন্ড সংখ্যা', labelEn: 'Total Ends', defaultValue: 5000),
-      CalcInput(key: 'epi', labelBn: 'EPI (এন্ডস/ইঞ্চি)', labelEn: 'EPI (ends/inch)', unit: '/inch', defaultValue: 100),
-      CalcInput(key: 'width', labelBn: 'প্রস্থ (ইঞ্চি)', labelEn: 'Width (inch)', defaultValue: 60),
-      CalcInput(key: 'length', labelBn: 'দৈর্ঘ্য (গজ)', labelEn: 'Length (yards)', defaultValue: 100),
-      CalcInput(key: 'warpNe', labelBn: 'ওয়ার্প কাউন্ট (Ne)', labelEn: 'Warp Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'ppi', labelBn: 'PPI (পিকস/ইঞ্চি)', labelEn: 'PPI (picks/inch)', unit: '/inch', defaultValue: 80),
-      CalcInput(key: 'weftNe', labelBn: 'ওয়েফট কাউন্ট (Ne)', labelEn: 'Weft Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'yarnLen', labelBn: 'সুতার দৈর্ঘ্য (cm)', labelEn: 'Yarn Length (cm)', defaultValue: 105),
-      CalcInput(key: 'fabricLen', labelBn: 'কাপড়ের দৈর্ঘ্য (cm)', labelEn: 'Fabric Length (cm)', defaultValue: 100),
+      CalcInput(key: 'epi', labelBn: 'EPI', labelEn: 'EPI', unit: '/inch', defaultValue: 100),
+      CalcInput(key: 'width', labelBn: 'প্রস্থ', labelEn: 'Width', unit: 'in', defaultValue: 60),
+      CalcInput(key: 'length', labelBn: 'দৈর্ঘ্য', labelEn: 'Length', unit: 'yd', defaultValue: 100),
+      CalcInput(key: 'warpNe', labelBn: 'ওয়ার্প কাউন্ট', labelEn: 'Warp Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
+      CalcInput(key: 'weftNe', labelBn: 'ওয়েফট কাউন্ট', labelEn: 'Weft Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'yarnLen', labelBn: 'সুতার দৈর্ঘ্য', labelEn: 'Yarn Length', unit: 'cm', defaultValue: 105),
+      CalcInput(key: 'fabricLen', labelBn: 'কাপড়ের দৈর্ঘ্য', labelEn: 'Fabric Length', unit: 'cm', defaultValue: 100),
     ],
     compute: (v, _) => [
       r('কাপড়ের প্রস্থ (ইঞ্চি)', 'Cloth Width (inch)', WeavingFormulas.clothWidthInch(v['ends']!, v['epi']!), '"'),
@@ -405,9 +412,9 @@ final List<CalcDef> allCalculators = [
     inputs: const [
       CalcInput(key: 'actual', labelBn: 'প্রকৃত প্রডাকশন', labelEn: 'Actual Production', defaultValue: 90),
       CalcInput(key: 'target', labelBn: 'লক্ষ্য প্রডাকশন', labelEn: 'Target Production', defaultValue: 100),
-      CalcInput(key: 'ppm', labelBn: 'PPM (পিকস/মিনিট)', labelEn: 'PPM (picks/min)', defaultValue: 200),
+      CalcInput(key: 'ppm', labelBn: 'PPM', labelEn: 'PPM', unit: 'picks/min', defaultValue: 200),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/দিন', labelEn: 'Hours/day', defaultValue: 24),
-      CalcInput(key: 'ppi', labelBn: 'PPI (পিকস/ইঞ্চি)', labelEn: 'PPI (picks/inch)', unit: '/inch', defaultValue: 80),
+      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
       CalcInput(key: 'rpm', labelBn: 'লুম RPM', labelEn: 'Loom RPM', defaultValue: 220),
     ],
     compute: (v, _) => [
@@ -429,8 +436,8 @@ final List<CalcDef> allCalculators = [
     inputs: const [
       CalcInput(key: 'reed', labelBn: 'রিড কাউন্ট', labelEn: 'Reed Count', defaultValue: 50),
       CalcInput(key: 'epd', labelBn: 'প্রতি ডেন্টে সুতা', labelEn: 'Ends per Dent', defaultValue: 2),
-      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ (ইঞ্চি)', labelEn: 'Cloth Width (inch)', defaultValue: 60),
-      CalcInput(key: 'crimp', labelBn: 'ক্রিম্প (%)', labelEn: 'Crimp (%)', defaultValue: 5),
+      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ', labelEn: 'Cloth Width', unit: 'in', defaultValue: 60),
+      CalcInput(key: 'crimp', labelBn: 'ক্রিম্প', labelEn: 'Crimp', unit: '%', defaultValue: 5),
     ],
     compute: (v, _) => [
       r('EPI', 'EPI', WeavingFormulas.epiFromReed(v['reed']!, v['epd']!)),
@@ -446,9 +453,9 @@ final List<CalcDef> allCalculators = [
     formulaNoteBn: 'রোলের ওজন ও GSM জানলে তার দৈর্ঘ্য বের হয়; oz/yd² হলো GSM-এর ইম্পেরিয়াল রূপ',
     formulaNoteEn: 'Roll weight and GSM give its length; oz/yd² is the imperial form of GSM',
     inputs: const [
-      CalcInput(key: 'weight', labelBn: 'রোল ওজন (কেজি)', labelEn: 'Roll Weight (kg)', defaultValue: 100),
+      CalcInput(key: 'weight', labelBn: 'রোল ওজন', labelEn: 'Roll Weight', unit: 'kg', defaultValue: 100),
       CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
-      CalcInput(key: 'width', labelBn: 'প্রস্থ (মিটার)', labelEn: 'Width (m)', defaultValue: 1.5),
+      CalcInput(key: 'width', labelBn: 'প্রস্থ', labelEn: 'Width', unit: 'm', defaultValue: 1.5),
     ],
     compute: (v, _) => [
       r('রোল লেংথ (মিটার)', 'Roll Length (m)',
@@ -468,9 +475,9 @@ final List<CalcDef> allCalculators = [
     inputs: const [
       CalcInput(key: 'hooks', labelBn: 'হুক সংখ্যা', labelEn: 'Hooks Available', defaultValue: 6144),
       CalcInput(key: 'epc', labelBn: 'Ends/cm', labelEn: 'Ends per cm', defaultValue: 40),
-      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ (cm)', labelEn: 'Fabric Width (cm)', defaultValue: 150),
+      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ', labelEn: 'Fabric Width', unit: 'cm', defaultValue: 150),
       CalcInput(key: 'repeats', labelBn: 'প্রস্থে রিপিট সংখ্যা', labelEn: 'Repeats Across Width', defaultValue: 4),
-      CalcInput(key: 'memory', labelBn: 'প্যাটার্ন মেমরি (পিকস)', labelEn: 'Pattern Memory (picks)', defaultValue: 20000),
+      CalcInput(key: 'memory', labelBn: 'প্যাটার্ন মেমরি', labelEn: 'Pattern Memory', unit: 'picks', defaultValue: 20000),
       CalcInput(key: 'ppc', labelBn: 'Picks/cm', labelEn: 'Picks per cm', defaultValue: 30),
     ],
     compute: (v, _) {
@@ -498,9 +505,9 @@ final List<CalcDef> allCalculators = [
     hasMainResult: false,
     inputs: const [
       CalcInput(key: 'hooks', labelBn: 'টাই-তে হুক সংখ্যা', labelEn: 'Hooks in Tie', defaultValue: 400),
-      CalcInput(key: 'sett', labelBn: 'হারনেস সেট (কর্ড/cm)', labelEn: 'Harness Sett (cords/cm)', defaultValue: 40),
-      CalcInput(key: 'contraction', labelBn: 'সংকোচন (%)', labelEn: 'Contraction (%)', defaultValue: 10),
-      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ (cm)', labelEn: 'Fabric Width (cm)', defaultValue: 150),
+      CalcInput(key: 'sett', labelBn: 'হারনেস সেট', labelEn: 'Harness Sett', unit: 'cords/cm', defaultValue: 40),
+      CalcInput(key: 'contraction', labelBn: 'সংকোচন', labelEn: 'Contraction', unit: '%', defaultValue: 10),
+      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ', labelEn: 'Fabric Width', unit: 'cm', defaultValue: 150),
       CalcInput(key: 'epc', labelBn: 'Ends/cm', labelEn: 'Ends per cm', defaultValue: 40),
     ],
     compute: (v, _) {
@@ -527,13 +534,13 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'gsmA', labelBn: 'A — GSM', labelEn: 'A — GSM', unit: 'g/m²', defaultValue: 180),
       CalcInput(key: 'epiA', labelBn: 'A — EPI', labelEn: 'A — EPI', unit: '/inch', defaultValue: 100),
       CalcInput(key: 'ppiA', labelBn: 'A — PPI', labelEn: 'A — PPI', unit: '/inch', defaultValue: 80),
-      CalcInput(key: 'warpA', labelBn: 'A — ওয়ার্প কাউন্ট (Ne)', labelEn: 'A — Warp Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'weftA', labelBn: 'A — ওয়েফট কাউন্ট (Ne)', labelEn: 'A — Weft Count (Ne)', defaultValue: 30),
+      CalcInput(key: 'warpA', labelBn: 'A — ওয়ার্প কাউন্ট', labelEn: 'A — Warp Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'weftA', labelBn: 'A — ওয়েফট কাউন্ট', labelEn: 'A — Weft Count', unit: 'Ne', defaultValue: 30),
       CalcInput(key: 'gsmB', labelBn: 'B — GSM', labelEn: 'B — GSM', unit: 'g/m²', defaultValue: 200),
       CalcInput(key: 'epiB', labelBn: 'B — EPI', labelEn: 'B — EPI', unit: '/inch', defaultValue: 120),
       CalcInput(key: 'ppiB', labelBn: 'B — PPI', labelEn: 'B — PPI', unit: '/inch', defaultValue: 90),
-      CalcInput(key: 'warpB', labelBn: 'B — ওয়ার্প কাউন্ট (Ne)', labelEn: 'B — Warp Count (Ne)', defaultValue: 40),
-      CalcInput(key: 'weftB', labelBn: 'B — ওয়েফট কাউন্ট (Ne)', labelEn: 'B — Weft Count (Ne)', defaultValue: 40),
+      CalcInput(key: 'warpB', labelBn: 'B — ওয়ার্প কাউন্ট', labelEn: 'B — Warp Count', unit: 'Ne', defaultValue: 40),
+      CalcInput(key: 'weftB', labelBn: 'B — ওয়েফট কাউন্ট', labelEn: 'B — Weft Count', unit: 'Ne', defaultValue: 40),
     ],
     compute: (v, _) {
       final cfA = WeavingFormulas.coverFactor(v['epiA']!, v['warpA']!, v['ppiA']!, v['weftA']!);
@@ -560,9 +567,9 @@ final List<CalcDef> allCalculators = [
     formulaNoteBn: 'GSM: লুপের ঘনত্ব, স্টিচ লেংথ ও সুতার Tex থেকে কাপড়ের ওজন',
     formulaNoteEn: 'GSM: fabric weight from loop density, stitch length and yarn Tex',
     inputs: const [
-      CalcInput(key: 'wpi', labelBn: 'WPI (প্রতি ইঞ্চি)', labelEn: 'WPI (per inch)', defaultValue: 22),
-      CalcInput(key: 'cpi', labelBn: 'CPI (প্রতি ইঞ্চি)', labelEn: 'CPI (per inch)', defaultValue: 28),
-      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ (cm)', labelEn: 'Stitch Length (cm)', defaultValue: 0.28),
+      CalcInput(key: 'wpi', labelBn: 'WPI', labelEn: 'WPI', unit: '/inch', defaultValue: 22),
+      CalcInput(key: 'cpi', labelBn: 'CPI', labelEn: 'CPI', unit: '/inch', defaultValue: 28),
+      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ', labelEn: 'Stitch Length', unit: 'cm', defaultValue: 0.28),
       CalcInput(key: 'tex', labelBn: 'সুতার Tex', labelEn: 'Yarn Tex', defaultValue: 20),
     ],
     compute: (v, _) => [
@@ -581,14 +588,14 @@ final List<CalcDef> allCalculators = [
     inputs: const [
       CalcInput(key: 'rpm', labelBn: 'RPM', labelEn: 'RPM', defaultValue: 25),
       CalcInput(key: 'feeders', labelBn: 'ফিডার সংখ্যা', labelEn: 'Feeders', defaultValue: 72),
-      CalcInput(key: 'dia', labelBn: 'মেশিন ডায়া (ইঞ্চি)', labelEn: 'Machine Diameter (inch)', defaultValue: 30),
+      CalcInput(key: 'dia', labelBn: 'মেশিন ডায়া', labelEn: 'Machine Diameter', unit: 'in', defaultValue: 30),
       CalcInput(key: 'gauge', labelBn: 'গেজ', labelEn: 'Gauge', defaultValue: 24),
-      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ (cm)', labelEn: 'Stitch Length (cm)', defaultValue: 0.28),
+      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ', labelEn: 'Stitch Length', unit: 'cm', defaultValue: 0.28),
       CalcInput(key: 'tex', labelBn: 'সুতার Tex', labelEn: 'Yarn Tex', defaultValue: 20),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 85),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 85),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/শিফট', labelEn: 'Hours/shift', defaultValue: 12),
-      CalcInput(key: 'fabricKg', labelBn: 'কাপড়ের ওজন (কেজি)', labelEn: 'Fabric Weight (kg)', defaultValue: 100),
-      CalcInput(key: 'waste', labelBn: 'ওয়েস্ট (%)', labelEn: 'Waste (%)', defaultValue: 5),
+      CalcInput(key: 'fabricKg', labelBn: 'কাপড়ের ওজন', labelEn: 'Fabric Weight', unit: 'kg', defaultValue: 100),
+      CalcInput(key: 'waste', labelBn: 'ওয়েস্ট', labelEn: 'Waste', unit: '%', defaultValue: 5),
     ],
     compute: (v, _) => [
       r('প্রডাকশন (কেজি/শিফট)', 'Production (kg/shift)',
@@ -606,12 +613,12 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Needles = Dia × Gauge × π  •  Kg/shift = (Needles × SL × RPM × Eff% × Feeders × Hrs × 60) / (1693517 × Ne)',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'dia', labelBn: 'ডায়া (ইঞ্চি)', labelEn: 'Diameter (inch)', defaultValue: 30),
+      CalcInput(key: 'dia', labelBn: 'ডায়া', labelEn: 'Diameter', unit: 'in', defaultValue: 30),
       CalcInput(key: 'gauge', labelBn: 'গেজ', labelEn: 'Gauge', defaultValue: 24),
       CalcInput(key: 'rpm', labelBn: 'RPM', labelEn: 'RPM', defaultValue: 25),
-      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ (mm)', labelEn: 'Stitch Length (mm)', defaultValue: 2.8),
-      CalcInput(key: 'ne', labelBn: 'ইয়ার্ন কাউন্ট (Ne)', labelEn: 'Yarn Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 85),
+      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ', labelEn: 'Stitch Length', unit: 'mm', defaultValue: 2.8),
+      CalcInput(key: 'ne', labelBn: 'ইয়ার্ন কাউন্ট', labelEn: 'Yarn Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 85),
       CalcInput(key: 'feeders', labelBn: 'ফিডার সংখ্যা', labelEn: 'Feeders', defaultValue: 90),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/শিফট', labelEn: 'Hours/shift', defaultValue: 12),
     ],
@@ -632,11 +639,11 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Tex = (GSM × 64.52) / (WPI × CPI × SL)  •  Ne = 590.5 / Tex',
     inputs: const [
       CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
-      CalcInput(key: 'wpi', labelBn: 'WPI (প্রতি ইঞ্চি)', labelEn: 'WPI (per inch)', defaultValue: 22),
-      CalcInput(key: 'cpi', labelBn: 'CPI (প্রতি ইঞ্চি)', labelEn: 'CPI (per inch)', defaultValue: 28),
-      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ (cm)', labelEn: 'Stitch Length (cm)', defaultValue: 0.28),
-      CalcInput(key: 'shrink', labelBn: 'শ্রিংকেজ (%)', labelEn: 'Shrinkage (%)', defaultValue: 5),
-      CalcInput(key: 'width', labelBn: 'ফাইনাল প্রস্থ (cm)', labelEn: 'Final Width (cm)', defaultValue: 150),
+      CalcInput(key: 'wpi', labelBn: 'WPI', labelEn: 'WPI', unit: '/inch', defaultValue: 22),
+      CalcInput(key: 'cpi', labelBn: 'CPI', labelEn: 'CPI', unit: '/inch', defaultValue: 28),
+      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ', labelEn: 'Stitch Length', unit: 'cm', defaultValue: 0.28),
+      CalcInput(key: 'shrink', labelBn: 'শ্রিংকেজ', labelEn: 'Shrinkage', unit: '%', defaultValue: 5),
+      CalcInput(key: 'width', labelBn: 'ফাইনাল প্রস্থ', labelEn: 'Final Width', unit: 'cm', defaultValue: 150),
     ],
     compute: (v, _) => [
       r('সুতার Tex', 'Yarn Tex',
@@ -658,11 +665,11 @@ final List<CalcDef> allCalculators = [
     inputs: const [
       CalcInput(key: 'rpm', labelBn: 'RPM', labelEn: 'RPM', defaultValue: 25),
       CalcInput(key: 'feeders', labelBn: 'ফিডার সংখ্যা', labelEn: 'Feeders', defaultValue: 72),
-      CalcInput(key: 'cpi', labelBn: 'CPI (প্রতি ইঞ্চি)', labelEn: 'CPI (per inch)', defaultValue: 28),
+      CalcInput(key: 'cpi', labelBn: 'CPI', labelEn: 'CPI', unit: '/inch', defaultValue: 28),
       CalcInput(key: 'needles', labelBn: 'নিডল সংখ্যা', labelEn: 'Needles', defaultValue: 2262),
-      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ (ইঞ্চি)', labelEn: 'Stitch Length (inch)', defaultValue: 0.11),
-      CalcInput(key: 'ne', labelBn: 'ইয়ার্ন কাউন্ট (Ne)', labelEn: 'Yarn Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'wpi', labelBn: 'WPI (প্রতি ইঞ্চি)', labelEn: 'WPI (per inch)', defaultValue: 22),
+      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ', labelEn: 'Stitch Length', unit: 'in', defaultValue: 0.11),
+      CalcInput(key: 'ne', labelBn: 'ইয়ার্ন কাউন্ট', labelEn: 'Yarn Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'wpi', labelBn: 'WPI', labelEn: 'WPI', unit: '/inch', defaultValue: 22),
     ],
     compute: (v, _) => [
       r('প্রডাকশন (গজ/ঘণ্টা)', 'Production (yards/hour)',
@@ -681,9 +688,9 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'SL (mm) = Course Length (m) × 1000 / Needles',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'course', labelBn: 'কোর্স লেংথ (মিটার)', labelEn: 'Course Length (m)', defaultValue: 6.33),
+      CalcInput(key: 'course', labelBn: 'কোর্স লেংথ', labelEn: 'Course Length', unit: 'm', defaultValue: 6.33),
       CalcInput(key: 'needles', labelBn: 'নিডল সংখ্যা', labelEn: 'Needles', defaultValue: 2262),
-      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ (mm)', labelEn: 'Stitch Length (mm)', defaultValue: 2.8),
+      CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ', labelEn: 'Stitch Length', unit: 'mm', defaultValue: 2.8),
     ],
     compute: (v, _) => [
       r('স্টিচ লেংথ (mm)', 'Stitch Length (mm)',
@@ -702,9 +709,9 @@ final List<CalcDef> allCalculators = [
     formulaNoteBn: 'লিকার রেশিও: প্রতি কেজি কাপড়ে কত লিটার পানি; লবণ শেড অনুযায়ী প্রতি লিটারে ৪০–১২০ গ্রাম',
     formulaNoteEn: 'Liquor ratio: litres of water per kg of fabric; salt is 40–120 g per litre by shade',
     inputs: const [
-      CalcInput(key: 'water', labelBn: 'পানি (লিটার)', labelEn: 'Water (litres)', defaultValue: 1000),
-      CalcInput(key: 'fabric', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
-      CalcInput(key: 'shade', labelBn: 'শেড (%)', labelEn: 'Shade (%)', defaultValue: 1.5),
+      CalcInput(key: 'water', labelBn: 'পানি', labelEn: 'Water', unit: 'L', defaultValue: 1000),
+      CalcInput(key: 'fabric', labelBn: 'কাপড়', labelEn: 'Fabric', unit: 'kg', defaultValue: 100),
+      CalcInput(key: 'shade', labelBn: 'শেড', labelEn: 'Shade', unit: '%', defaultValue: 1.5),
     ],
     compute: (v, _) => [
       r('লিকার রেশিও', 'Liquor Ratio', DyeingFormulas.liquorRatio(v['water']!, v['fabric']!), ':1'),
@@ -720,11 +727,11 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Dosing (g/L) = Chemical (g) / Water (L)  •  Dose (g) = OWF% × Fabric (kg) × 10',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'chem', labelBn: 'কেমিক্যাল (গ্রাম)', labelEn: 'Chemical (g)', defaultValue: 500),
-      CalcInput(key: 'water', labelBn: 'পানি (লিটার)', labelEn: 'Water (litres)', defaultValue: 1000),
-      CalcInput(key: 'fabric', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
-      CalcInput(key: 'owf', labelBn: 'OWF (%)', labelEn: 'OWF (%)', defaultValue: 2),
-      CalcInput(key: 'density', labelBn: 'ডেনসিটি (g/ml)', labelEn: 'Density (g/ml)', defaultValue: 1.2),
+      CalcInput(key: 'chem', labelBn: 'কেমিক্যাল', labelEn: 'Chemical', unit: 'g', defaultValue: 500),
+      CalcInput(key: 'water', labelBn: 'পানি', labelEn: 'Water', unit: 'L', defaultValue: 1000),
+      CalcInput(key: 'fabric', labelBn: 'কাপড়', labelEn: 'Fabric', unit: 'kg', defaultValue: 100),
+      CalcInput(key: 'owf', labelBn: 'OWF', labelEn: 'OWF', unit: '%', defaultValue: 2),
+      CalcInput(key: 'density', labelBn: 'ডেনসিটি', labelEn: 'Density', unit: 'g/ml', defaultValue: 1.2),
       CalcInput(key: 'lr', labelBn: 'লিকার রেশিও', labelEn: 'Liquor Ratio', defaultValue: 10),
     ],
     compute: (v, _) => [
@@ -741,11 +748,11 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'Dye (kg) = Fabric × OWF% / 100  •  New = Chemical × New Batch / Old Batch',
     formulaEn: 'Dye (kg) = Fabric × OWF% / 100  •  New = Chemical × New Batch / Old Batch',
     inputs: const [
-      CalcInput(key: 'owf', labelBn: 'ডাই OWF (%)', labelEn: 'Dye OWF (%)', defaultValue: 2),
-      CalcInput(key: 'fabric', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
-      CalcInput(key: 'chem', labelBn: 'কেমিক্যাল (গ্রাম)', labelEn: 'Chemical (g)', defaultValue: 500),
-      CalcInput(key: 'oldBatch', labelBn: 'পুরনো ব্যাচ (কেজি)', labelEn: 'Old Batch (kg)', defaultValue: 100),
-      CalcInput(key: 'newBatch', labelBn: 'নতুন ব্যাচ (কেজি)', labelEn: 'New Batch (kg)', defaultValue: 250),
+      CalcInput(key: 'owf', labelBn: 'ডাই OWF', labelEn: 'Dye OWF', unit: '%', defaultValue: 2),
+      CalcInput(key: 'fabric', labelBn: 'কাপড়', labelEn: 'Fabric', unit: 'kg', defaultValue: 100),
+      CalcInput(key: 'chem', labelBn: 'কেমিক্যাল', labelEn: 'Chemical', unit: 'g', defaultValue: 500),
+      CalcInput(key: 'oldBatch', labelBn: 'পুরনো ব্যাচ', labelEn: 'Old Batch', unit: 'kg', defaultValue: 100),
+      CalcInput(key: 'newBatch', labelBn: 'নতুন ব্যাচ', labelEn: 'New Batch', unit: 'kg', defaultValue: 250),
     ],
     compute: (v, _) => [
       r('ডাই লাগবে (কেজি)', 'Dye Required (kg)', DyeingFormulas.dyeQuantityKg(v['owf']!, v['fabric']!), 'kg'),
@@ -762,11 +769,11 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Volume (L) = π × (D/2)² × L × 1000  •  V2 = V1 × C1 / C2',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'length', labelBn: 'বাথ দৈর্ঘ্য (মিটার)', labelEn: 'Bath Length (m)', defaultValue: 2),
-      CalcInput(key: 'dia', labelBn: 'বাথ ডায়ামিটার (মিটার)', labelEn: 'Bath Diameter (m)', defaultValue: 1),
-      CalcInput(key: 'v1', labelBn: 'V1 (লিটার)', labelEn: 'V1 (litres)', defaultValue: 10),
-      CalcInput(key: 'c1', labelBn: 'C1 (g/L)', labelEn: 'C1 (g/L)', defaultValue: 5),
-      CalcInput(key: 'c2', labelBn: 'C2 (g/L)', labelEn: 'C2 (g/L)', defaultValue: 1),
+      CalcInput(key: 'length', labelBn: 'বাথ দৈর্ঘ্য', labelEn: 'Bath Length', unit: 'm', defaultValue: 2),
+      CalcInput(key: 'dia', labelBn: 'বাথ ডায়ামিটার', labelEn: 'Bath Diameter', unit: 'm', defaultValue: 1),
+      CalcInput(key: 'v1', labelBn: 'V1', labelEn: 'V1', unit: 'L', defaultValue: 10),
+      CalcInput(key: 'c1', labelBn: 'C1', labelEn: 'C1', unit: 'g/L', defaultValue: 5),
+      CalcInput(key: 'c2', labelBn: 'C2', labelEn: 'C2', unit: 'g/L', defaultValue: 1),
     ],
     compute: (v, _) => [
       r('বাথ ভলিউম (লিটার)', 'Bath Volume (L)',
@@ -782,8 +789,8 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'OWF% = Dye (g) / (Fabric (kg) × 1000) × 100  •  Fixation% = (Dyed − Washed out) / Dyed × 100',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'dye', labelBn: 'ডাই ওজন (গ্রাম)', labelEn: 'Dye Weight (g)', defaultValue: 2000),
-      CalcInput(key: 'fabric', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
+      CalcInput(key: 'dye', labelBn: 'ডাই ওজন', labelEn: 'Dye Weight', unit: 'g', defaultValue: 2000),
+      CalcInput(key: 'fabric', labelBn: 'কাপড়', labelEn: 'Fabric', unit: 'kg', defaultValue: 100),
       CalcInput(key: 'dyed', labelBn: 'ডাইড (একক)', labelEn: 'Dyed (units)', defaultValue: 95),
       CalcInput(key: 'washed', labelBn: 'ধোয়ার পর বেরিয়েছে', labelEn: 'Washed Out', defaultValue: 5),
     ],
@@ -800,12 +807,12 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Dye (kg) = Fabric × OWF% / 100  •  Chem (kg) = Dose (g/L) × LR × Fabric / 1000',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'fabric', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
-      CalcInput(key: 'owf', labelBn: 'ডাই OWF (%)', labelEn: 'Dye OWF (%)', defaultValue: 2),
-      CalcInput(key: 'dyePrice', labelBn: 'ডাই দাম (প্রতি কেজি)', labelEn: 'Dye Price (per kg)', defaultValue: 800),
-      CalcInput(key: 'dose', labelBn: 'কেমিক্যাল ডোজ (g/L)', labelEn: 'Chemical Dose (g/L)', defaultValue: 60),
+      CalcInput(key: 'fabric', labelBn: 'কাপড়', labelEn: 'Fabric', unit: 'kg', defaultValue: 100),
+      CalcInput(key: 'owf', labelBn: 'ডাই OWF', labelEn: 'Dye OWF', unit: '%', defaultValue: 2),
+      CalcInput(key: 'dyePrice', labelBn: 'ডাই দাম', labelEn: 'Dye Price', unit: 'per kg', defaultValue: 800),
+      CalcInput(key: 'dose', labelBn: 'কেমিক্যাল ডোজ', labelEn: 'Chemical Dose', unit: 'g/L', defaultValue: 60),
       CalcInput(key: 'lr', labelBn: 'লিকার রেশিও', labelEn: 'Liquor Ratio', defaultValue: 10),
-      CalcInput(key: 'chemPrice', labelBn: 'কেমিক্যাল দাম (প্রতি কেজি)', labelEn: 'Chemical Price (per kg)', defaultValue: 50),
+      CalcInput(key: 'chemPrice', labelBn: 'কেমিক্যাল দাম', labelEn: 'Chemical Price', unit: 'per kg', defaultValue: 50),
     ],
     compute: (v, _) {
       final dyeKg = DyeingFormulas.dyeQuantityKg(v['owf']!, v['fabric']!);
@@ -831,10 +838,10 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Line Eff% = (Output × SMV) / (Workers × Minutes) × 100',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'smv', labelBn: 'SMV (মিনিট)', labelEn: 'SMV (minutes)', defaultValue: 12),
+      CalcInput(key: 'smv', labelBn: 'SMV', labelEn: 'SMV', unit: 'min', defaultValue: 12),
       CalcInput(key: 'workers', labelBn: 'শ্রমিক সংখ্যা', labelEn: 'Workers', defaultValue: 30),
       CalcInput(key: 'minutes', labelBn: 'কাজের মিনিট', labelEn: 'Working Minutes', defaultValue: 480),
-      CalcInput(key: 'target', labelBn: 'টার্গেট এফিশিয়েন্সি (%)', labelEn: 'Target Efficiency (%)', defaultValue: 70),
+      CalcInput(key: 'target', labelBn: 'টার্গেট এফিশিয়েন্সি', labelEn: 'Target Efficiency', unit: '%', defaultValue: 70),
       CalcInput(key: 'actual', labelBn: 'প্রকৃত আউটপুট', labelEn: 'Actual Output', defaultValue: 900),
       CalcInput(key: 'targetOut', labelBn: 'লক্ষ্য আউটপুট', labelEn: 'Target Output', defaultValue: 1000),
     ],
@@ -856,10 +863,10 @@ final List<CalcDef> allCalculators = [
     formulaNoteBn: 'এক পিস পোশাকে কত কাপড় লাগবে (অ্যালাউন্সসহ); মার্কার এফিশিয়েন্সি: প্যাটার্ন কতটা জায়গা ব্যবহার করেছে',
     formulaNoteEn: 'Fabric needed for one piece (with allowances); marker efficiency is how much of the marker the pattern uses',
     inputs: const [
-      CalcInput(key: 'length', labelBn: 'দৈর্ঘ্য (cm)', labelEn: 'Length (cm)', defaultValue: 70),
-      CalcInput(key: 'width', labelBn: 'প্রস্থ (cm)', labelEn: 'Width (cm)', defaultValue: 55),
-      CalcInput(key: 'allowL', labelBn: 'দৈর্ঘ্য অ্যালাউন্স (cm)', labelEn: 'Length Allowance (cm)', defaultValue: 5),
-      CalcInput(key: 'allowW', labelBn: 'প্রস্থ অ্যালাউন্স (cm)', labelEn: 'Width Allowance (cm)', defaultValue: 5),
+      CalcInput(key: 'length', labelBn: 'দৈর্ঘ্য', labelEn: 'Length', unit: 'cm', defaultValue: 70),
+      CalcInput(key: 'width', labelBn: 'প্রস্থ', labelEn: 'Width', unit: 'cm', defaultValue: 55),
+      CalcInput(key: 'allowL', labelBn: 'দৈর্ঘ্য অ্যালাউন্স', labelEn: 'Length Allowance', unit: 'cm', defaultValue: 5),
+      CalcInput(key: 'allowW', labelBn: 'প্রস্থ অ্যালাউন্স', labelEn: 'Width Allowance', unit: 'cm', defaultValue: 5),
       CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
       CalcInput(key: 'pattern', labelBn: 'প্যাটার্ন এরিয়া', labelEn: 'Pattern Area', defaultValue: 85),
       CalcInput(key: 'marker', labelBn: 'মার্কার এরিয়া', labelEn: 'Marker Area', defaultValue: 100),
@@ -880,8 +887,8 @@ final List<CalcDef> allCalculators = [
     inputs: const [
       CalcInput(key: 'workers', labelBn: 'শ্রমিক সংখ্যা', labelEn: 'Workers', defaultValue: 30),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/দিন', labelEn: 'Hours/day', defaultValue: 8),
-      CalcInput(key: 'smv', labelBn: 'SMV (মিনিট)', labelEn: 'SMV (minutes)', defaultValue: 12),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 70),
+      CalcInput(key: 'smv', labelBn: 'SMV', labelEn: 'SMV', unit: 'min', defaultValue: 12),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 70),
       CalcInput(key: 'cutting', labelBn: 'কাটিং কস্ট', labelEn: 'Cutting Cost', defaultValue: 5),
       CalcInput(key: 'sewing', labelBn: 'সেলাই কস্ট', labelEn: 'Sewing Cost', defaultValue: 15),
       CalcInput(key: 'finishing', labelBn: 'ফিনিশিং কস্ট', labelEn: 'Finishing Cost', defaultValue: 5),
@@ -903,16 +910,16 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'CM = SAM × Rate  •  Cost = (Fabric + Labour + Overhead) × (1 + Profit%)  •  Profit% = (Sale − Cost) / Sale × 100',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'sam', labelBn: 'SAM (মিনিট)', labelEn: 'SAM (minutes)', defaultValue: 12),
+      CalcInput(key: 'sam', labelBn: 'SAM', labelEn: 'SAM', unit: 'min', defaultValue: 12),
       CalcInput(key: 'rate', labelBn: 'মিনিট রেট', labelEn: 'Cost per Minute', defaultValue: 0.5),
       CalcInput(key: 'fabric', labelBn: 'ফ্যাব্রিক কস্ট', labelEn: 'Fabric Cost', defaultValue: 100),
       CalcInput(key: 'labour', labelBn: 'লেবার কস্ট', labelEn: 'Labour Cost', defaultValue: 30),
       CalcInput(key: 'overhead', labelBn: 'ওভারহেড', labelEn: 'Overhead', defaultValue: 20),
-      CalcInput(key: 'profit', labelBn: 'প্রফিট (%)', labelEn: 'Profit (%)', defaultValue: 10),
+      CalcInput(key: 'profit', labelBn: 'প্রফিট', labelEn: 'Profit', unit: '%', defaultValue: 10),
       CalcInput(key: 'sale', labelBn: 'বিক্রয় মূল্য', labelEn: 'Sale Price', defaultValue: 200),
       CalcInput(key: 'cost', labelBn: 'কস্ট প্রাইস', labelEn: 'Cost Price', defaultValue: 150),
       CalcInput(key: 'wage', labelBn: 'দৈনিক মজুরি', labelEn: 'Daily Wage', defaultValue: 500),
-      CalcInput(key: 'target', labelBn: 'ডেইলি টার্গেট (পিস)', labelEn: 'Daily Target (pcs)', defaultValue: 100),
+      CalcInput(key: 'target', labelBn: 'ডেইলি টার্গেট', labelEn: 'Daily Target', unit: 'pcs', defaultValue: 100),
     ],
     compute: (v, _) => [
       r('CM কস্ট/পিস', 'CM Cost/pc', GarmentsFormulas.cmCalculation(v['sam']!, v['rate']!)),
@@ -931,10 +938,10 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Capacity = (Eff% × Workers × Hrs × 60) / SMV  •  WIP = Input − Output  •  Attendance% = Present / Total × 100',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 70),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 70),
       CalcInput(key: 'workers', labelBn: 'শ্রমিক সংখ্যা', labelEn: 'Workers', defaultValue: 30),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/দিন', labelEn: 'Hours/day', defaultValue: 8),
-      CalcInput(key: 'smv', labelBn: 'SMV (মিনিট)', labelEn: 'SMV (minutes)', defaultValue: 12),
+      CalcInput(key: 'smv', labelBn: 'SMV', labelEn: 'SMV', unit: 'min', defaultValue: 12),
       CalcInput(key: 'input', labelBn: 'ইনপুট পিস', labelEn: 'Input Pieces', defaultValue: 1000),
       CalcInput(key: 'output', labelBn: 'আউটপুট পিস', labelEn: 'Output Pieces', defaultValue: 900),
       CalcInput(key: 'present', labelBn: 'উপস্থিত শ্রমিক', labelEn: 'Present Workers', defaultValue: 28),
@@ -955,13 +962,13 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Thread (m) = Seam (m) × Factor × (SPI/12) × (1 + Waste%)  •  301: 2.5, 401: 4–5.5, 504: 14, 514: 18',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'seam', labelBn: 'সিম লেংথ (মিটার)', labelEn: 'Seam Length (m)', defaultValue: 5),
+      CalcInput(key: 'seam', labelBn: 'সিম লেংথ', labelEn: 'Seam Length', unit: 'm', defaultValue: 5),
       CalcInput(key: 'factor', labelBn: 'স্টিচ ফ্যাক্টর (× সিম)', labelEn: 'Stitch Factor (× seam)', defaultValue: 2.5),
-      CalcInput(key: 'spi', labelBn: 'SPI (স্টিচ/ইঞ্চি)', labelEn: 'SPI (stitches/inch)', unit: '/inch', defaultValue: 12),
-      CalcInput(key: 'waste', labelBn: 'ওয়েস্ট (%)', labelEn: 'Wastage (%)', defaultValue: 15),
-      CalcInput(key: 'qty', labelBn: 'অর্ডার পরিমাণ (পিস)', labelEn: 'Order Quantity (pcs)', defaultValue: 1000),
+      CalcInput(key: 'spi', labelBn: 'SPI', labelEn: 'SPI', unit: '/inch', defaultValue: 12),
+      CalcInput(key: 'waste', labelBn: 'ওয়েস্ট', labelEn: 'Wastage', unit: '%', defaultValue: 15),
+      CalcInput(key: 'qty', labelBn: 'অর্ডার পরিমাণ', labelEn: 'Order Quantity', unit: 'pcs', defaultValue: 1000),
       CalcInput(key: 'tex', labelBn: 'সুতার Tex', labelEn: 'Thread Tex', defaultValue: 30),
-      CalcInput(key: 'cone', labelBn: 'কোন লেংথ (মিটার)', labelEn: 'Cone Length (m)', defaultValue: 5000),
+      CalcInput(key: 'cone', labelBn: 'কোন লেংথ', labelEn: 'Cone Length', unit: 'm', defaultValue: 5000),
     ],
     compute: (v, _) {
       final net = GarmentsFormulas.threadNetPerGarmentM(v['seam']!, v['factor']!, v['spi']!);
@@ -985,14 +992,14 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Cost/kg = (Yarn + Process + Dyeing + Finishing) × (1 + OH%) × (1 + Profit%)  •  Cost/m = Cost/kg × GSM × Width / 1000',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'yarnCost', labelBn: 'সুতার কস্ট (প্রতি কেজি)', labelEn: 'Yarn Cost (per kg)', defaultValue: 250),
-      CalcInput(key: 'process', labelBn: 'নিটিং/উইভিং কস্ট (প্রতি কেজি)', labelEn: 'Knitting/Weaving Cost (per kg)', defaultValue: 40),
-      CalcInput(key: 'dyeing', labelBn: 'ডাইং কস্ট (প্রতি কেজি)', labelEn: 'Dyeing Cost (per kg)', defaultValue: 60),
-      CalcInput(key: 'finishing', labelBn: 'ফিনিশিং কস্ট (প্রতি কেজি)', labelEn: 'Finishing Cost (per kg)', defaultValue: 20),
-      CalcInput(key: 'overhead', labelBn: 'ওভারহেড (%)', labelEn: 'Overhead (%)', defaultValue: 10),
-      CalcInput(key: 'profit', labelBn: 'প্রফিট (%)', labelEn: 'Profit (%)', defaultValue: 10),
+      CalcInput(key: 'yarnCost', labelBn: 'সুতার কস্ট', labelEn: 'Yarn Cost', unit: 'per kg', defaultValue: 250),
+      CalcInput(key: 'process', labelBn: 'নিটিং/উইভিং কস্ট', labelEn: 'Knitting/Weaving Cost', unit: 'per kg', defaultValue: 40),
+      CalcInput(key: 'dyeing', labelBn: 'ডাইং কস্ট', labelEn: 'Dyeing Cost', unit: 'per kg', defaultValue: 60),
+      CalcInput(key: 'finishing', labelBn: 'ফিনিশিং কস্ট', labelEn: 'Finishing Cost', unit: 'per kg', defaultValue: 20),
+      CalcInput(key: 'overhead', labelBn: 'ওভারহেড', labelEn: 'Overhead', unit: '%', defaultValue: 10),
+      CalcInput(key: 'profit', labelBn: 'প্রফিট', labelEn: 'Profit', unit: '%', defaultValue: 10),
       CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
-      CalcInput(key: 'width', labelBn: 'প্রস্থ (মিটার)', labelEn: 'Width (m)', defaultValue: 1.5),
+      CalcInput(key: 'width', labelBn: 'প্রস্থ', labelEn: 'Width', unit: 'm', defaultValue: 1.5),
     ],
     compute: (v, _) {
       final base = GarmentsFormulas.fabricCostBasePerKg(
@@ -1075,7 +1082,7 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'after', labelBn: 'পরের দৈর্ঘ্য', labelEn: 'Length After', defaultValue: 97),
       CalcInput(key: 'actualGsm', labelBn: 'প্রকৃত GSM', labelEn: 'Actual GSM', unit: 'g/m²', defaultValue: 185),
       CalcInput(key: 'nominalGsm', labelBn: 'নমিনাল GSM', labelEn: 'Nominal GSM', unit: 'g/m²', defaultValue: 180),
-      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ (ইঞ্চি)', labelEn: 'Fabric Width (inch)', defaultValue: 60),
+      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ', labelEn: 'Fabric Width', unit: 'in', defaultValue: 60),
     ],
     compute: (v, _) {
       final pts = TtqcFormulas.fabric4point(v['points']!, v['yards']!);
@@ -1098,8 +1105,8 @@ final List<CalcDef> allCalculators = [
     formulaNoteBn: '১০০ cm² কাটারে GSM = ওজন × ১০০ — ISO 3801 / ASTM D3776 অনুযায়ী',
     formulaNoteEn: 'With the 100 cm² cutter GSM = weight × 100 — per ISO 3801 / ASTM D3776',
     inputs: const [
-      CalcInput(key: 'weight', labelBn: 'স্যাম্পল ওজন (গ্রাম)', labelEn: 'Sample Weight (g)', defaultValue: 1.8),
-      CalcInput(key: 'area', labelBn: 'স্যাম্পল এরিয়া (cm²)', labelEn: 'Sample Area (cm²)', defaultValue: 100),
+      CalcInput(key: 'weight', labelBn: 'স্যাম্পল ওজন', labelEn: 'Sample Weight', unit: 'g', defaultValue: 1.8),
+      CalcInput(key: 'area', labelBn: 'স্যাম্পল এরিয়া', labelEn: 'Sample Area', unit: 'cm²', defaultValue: 100),
     ],
     compute: (v, _) {
       final gsm = TtqcFormulas.sampleGsm(v['weight']!, v['area']!);
@@ -1128,10 +1135,10 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Shrinkage% = (Before − After) / Before × 100  •  Area% = (1 − After Area / Before Area) × 100',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'lenBefore', labelBn: 'আগের দৈর্ঘ্য (cm)', labelEn: 'Length Before (cm)', defaultValue: 100),
-      CalcInput(key: 'lenAfter', labelBn: 'পরের দৈর্ঘ্য (cm)', labelEn: 'Length After (cm)', defaultValue: 97),
-      CalcInput(key: 'widBefore', labelBn: 'আগের প্রস্থ (cm)', labelEn: 'Width Before (cm)', defaultValue: 150),
-      CalcInput(key: 'widAfter', labelBn: 'পরের প্রস্থ (cm)', labelEn: 'Width After (cm)', defaultValue: 147),
+      CalcInput(key: 'lenBefore', labelBn: 'আগের দৈর্ঘ্য', labelEn: 'Length Before', unit: 'cm', defaultValue: 100),
+      CalcInput(key: 'lenAfter', labelBn: 'পরের দৈর্ঘ্য', labelEn: 'Length After', unit: 'cm', defaultValue: 97),
+      CalcInput(key: 'widBefore', labelBn: 'আগের প্রস্থ', labelEn: 'Width Before', unit: 'cm', defaultValue: 150),
+      CalcInput(key: 'widAfter', labelBn: 'পরের প্রস্থ', labelEn: 'Width After', unit: 'cm', defaultValue: 147),
     ],
     compute: (v, _) => [
       r('দৈর্ঘ্য শ্রিংকেজ (%)', 'Length Shrinkage (%)',
@@ -1148,9 +1155,9 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'm/hr = Speed (m/min) × 60 × Eff%  •  kg/hr = m/hr × Width (m) × GSM / 1000',
     formulaEn: 'm/hr = Speed (m/min) × 60 × Eff%  •  kg/hr = m/hr × Width (m) × GSM / 1000',
     inputs: const [
-      CalcInput(key: 'speed', labelBn: 'মেশিন স্পিড (মিটার/মিনিট)', labelEn: 'Machine Speed (m/min)', defaultValue: 40),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 80),
-      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ (মিটার)', labelEn: 'Fabric Width (m)', defaultValue: 1.6),
+      CalcInput(key: 'speed', labelBn: 'মেশিন স্পিড', labelEn: 'Machine Speed', unit: 'm/min', defaultValue: 40),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 80),
+      CalcInput(key: 'width', labelBn: 'কাপড়ের প্রস্থ', labelEn: 'Fabric Width', unit: 'm', defaultValue: 1.6),
       CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/শিফট', labelEn: 'Hours/shift', defaultValue: 8),
     ],
@@ -1171,9 +1178,9 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'GSM After = GSM Before × (1 + Wt%) / ((1 − L%) × (1 − W%))',
     inputs: const [
       CalcInput(key: 'gsmBefore', labelBn: 'আগের GSM', labelEn: 'GSM Before', unit: 'g/m²', defaultValue: 150),
-      CalcInput(key: 'lenShrink', labelBn: 'দৈর্ঘ্য শ্রিংকেজ (%)', labelEn: 'Length Shrinkage (%)', defaultValue: 3),
-      CalcInput(key: 'widShrink', labelBn: 'প্রস্থ শ্রিংকেজ (%)', labelEn: 'Width Shrinkage (%)', defaultValue: 2),
-      CalcInput(key: 'weightChange', labelBn: 'ওজন পরিবর্তন (%)', labelEn: 'Weight Change (%)', defaultValue: 5),
+      CalcInput(key: 'lenShrink', labelBn: 'দৈর্ঘ্য শ্রিংকেজ', labelEn: 'Length Shrinkage', unit: '%', defaultValue: 3),
+      CalcInput(key: 'widShrink', labelBn: 'প্রস্থ শ্রিংকেজ', labelEn: 'Width Shrinkage', unit: '%', defaultValue: 2),
+      CalcInput(key: 'weightChange', labelBn: 'ওজন পরিবর্তন', labelEn: 'Weight Change', unit: '%', defaultValue: 5),
     ],
     compute: (v, _) {
       final after = FinishingFormulas.gsmAfterFinishing(
@@ -1191,10 +1198,10 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'Pick-up% = (Wet − Dry) / Dry × 100  •  Chemical (g/kg) = Pick-up% × Conc (g/L) / 100',
     formulaEn: 'Pick-up% = (Wet − Dry) / Dry × 100  •  Chemical (g/kg) = Pick-up% × Conc (g/L) / 100',
     inputs: const [
-      CalcInput(key: 'dryKg', labelBn: 'শুকনো ওজন (কেজি)', labelEn: 'Dry Weight (kg)', defaultValue: 100),
-      CalcInput(key: 'wetKg', labelBn: 'ভেজা ওজন (কেজি)', labelEn: 'Wet Weight (kg)', defaultValue: 170),
-      CalcInput(key: 'conc', labelBn: 'কনসেন্ট্রেশন (g/L)', labelEn: 'Concentration (g/L)', defaultValue: 50),
-      CalcInput(key: 'fabricKg', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
+      CalcInput(key: 'dryKg', labelBn: 'শুকনো ওজন', labelEn: 'Dry Weight', unit: 'kg', defaultValue: 100),
+      CalcInput(key: 'wetKg', labelBn: 'ভেজা ওজন', labelEn: 'Wet Weight', unit: 'kg', defaultValue: 170),
+      CalcInput(key: 'conc', labelBn: 'কনসেন্ট্রেশন', labelEn: 'Concentration', unit: 'g/L', defaultValue: 50),
+      CalcInput(key: 'fabricKg', labelBn: 'কাপড়', labelEn: 'Fabric', unit: 'kg', defaultValue: 100),
     ],
     compute: (v, _) {
       final pickup = FinishingFormulas.pickupPct(v['dryKg']!, v['wetKg']!);
@@ -1216,9 +1223,9 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Printed Area = Area × Coverage%  •  Paste (kg) = Area (m²) × Paste (g/m²) / 1000',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'area', labelBn: 'মোট এরিয়া (m²)', labelEn: 'Total Area (m²)', defaultValue: 1000),
-      CalcInput(key: 'coverage', labelBn: 'প্রিন্ট কভারেজ (%)', labelEn: 'Print Coverage (%)', defaultValue: 60),
-      CalcInput(key: 'paste', labelBn: 'পেস্ট (g/m²)', labelEn: 'Paste (g/m²)', defaultValue: 120),
+      CalcInput(key: 'area', labelBn: 'মোট এরিয়া', labelEn: 'Total Area', unit: 'm²', defaultValue: 1000),
+      CalcInput(key: 'coverage', labelBn: 'প্রিন্ট কভারেজ', labelEn: 'Print Coverage', unit: '%', defaultValue: 60),
+      CalcInput(key: 'paste', labelBn: 'পেস্ট', labelEn: 'Paste', unit: 'g/m²', defaultValue: 120),
       CalcInput(key: 'pieces', labelBn: 'পিস সংখ্যা', labelEn: 'Pieces', defaultValue: 2000),
     ],
     compute: (v, _) {
@@ -1238,7 +1245,7 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'Repeat (mm) = π × Diameter (mm)  •  Repeats/m = 1000 / Repeat (mm)',
     formulaEn: 'Repeat (mm) = π × Diameter (mm)  •  Repeats/m = 1000 / Repeat (mm)',
     inputs: const [
-      CalcInput(key: 'dia', labelBn: 'স্ক্রিন ডায়ামিটার (mm)', labelEn: 'Screen Diameter (mm)', defaultValue: 203.6),
+      CalcInput(key: 'dia', labelBn: 'স্ক্রিন ডায়ামিটার', labelEn: 'Screen Diameter', unit: 'mm', defaultValue: 203.6),
     ],
     compute: (v, _) {
       final repeat = PrintingFormulas.repeatLengthMm(v['dia']!);
@@ -1255,11 +1262,11 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'm/hr = Speed (m/min) × 60 × Eff%  •  Pcs/hr = m/hr / Piece Length',
     formulaEn: 'm/hr = Speed (m/min) × 60 × Eff%  •  Pcs/hr = m/hr / Piece Length',
     inputs: const [
-      CalcInput(key: 'speed', labelBn: 'মেশিন স্পিড (মিটার/মিনিট)', labelEn: 'Machine Speed (m/min)', defaultValue: 40),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 75),
-      CalcInput(key: 'width', labelBn: 'প্রস্থ (মিটার)', labelEn: 'Width (m)', defaultValue: 1.5),
-      CalcInput(key: 'paste', labelBn: 'পেস্ট (g/m²)', labelEn: 'Paste (g/m²)', defaultValue: 120),
-      CalcInput(key: 'pieceLen', labelBn: 'পিস লেংথ (মিটার)', labelEn: 'Piece Length (m)', defaultValue: 2.5),
+      CalcInput(key: 'speed', labelBn: 'মেশিন স্পিড', labelEn: 'Machine Speed', unit: 'm/min', defaultValue: 40),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 75),
+      CalcInput(key: 'width', labelBn: 'প্রস্থ', labelEn: 'Width', unit: 'm', defaultValue: 1.5),
+      CalcInput(key: 'paste', labelBn: 'পেস্ট', labelEn: 'Paste', unit: 'g/m²', defaultValue: 120),
+      CalcInput(key: 'pieceLen', labelBn: 'পিস লেংথ', labelEn: 'Piece Length', unit: 'm', defaultValue: 2.5),
     ],
     compute: (v, _) {
       final mHr = PrintingFormulas.printMetersPerHour(v['speed']!, v['eff']!);
@@ -1280,9 +1287,9 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'kg/hr = Speed (m/min) × 60 × Lap (g/m) / 1000 × Eff%',
     formulaEn: 'kg/hr = Speed (m/min) × 60 × Lap (g/m) / 1000 × Eff%',
     inputs: const [
-      CalcInput(key: 'speed', labelBn: 'ডেলিভারি স্পিড (মিটার/মিনিট)', labelEn: 'Delivery Speed (m/min)', defaultValue: 25),
-      CalcInput(key: 'lap', labelBn: 'ল্যাপ ওজন (g/m)', labelEn: 'Lap Weight (g/m)', defaultValue: 450),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 85),
+      CalcInput(key: 'speed', labelBn: 'ডেলিভারি স্পিড', labelEn: 'Delivery Speed', unit: 'm/min', defaultValue: 25),
+      CalcInput(key: 'lap', labelBn: 'ল্যাপ ওজন', labelEn: 'Lap Weight', unit: 'g/m', defaultValue: 450),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 85),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/শিফট', labelEn: 'Hours/shift', defaultValue: 8),
     ],
     compute: (v, _) {
@@ -1301,9 +1308,9 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'kg/hr = Speed (m/min) × 60 × Sliver (g/m) / 1000 × Eff%  •  g/m = grains/yd × 0.0709',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'speed', labelBn: 'ডেলিভারি স্পিড (মিটার/মিনিট)', labelEn: 'Delivery Speed (m/min)', defaultValue: 150),
-      CalcInput(key: 'sliver', labelBn: 'স্লাইভার ওজন (grains/yd)', labelEn: 'Sliver Weight (grains/yd)', defaultValue: 70),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 85),
+      CalcInput(key: 'speed', labelBn: 'ডেলিভারি স্পিড', labelEn: 'Delivery Speed', unit: 'm/min', defaultValue: 150),
+      CalcInput(key: 'sliver', labelBn: 'স্লাইভার ওজন', labelEn: 'Sliver Weight', unit: 'grains/yd', defaultValue: 70),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 85),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/শিফট', labelEn: 'Hours/shift', defaultValue: 8),
     ],
     compute: (v, _) {
@@ -1324,10 +1331,10 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Draft = (Feed Slivers × Feed Sliver wt) / Delivery Sliver wt  •  kg/hr = Speed × 60 × Sliver (g/m) / 1000 × Eff%',
     inputs: const [
       CalcInput(key: 'feedSlivers', labelBn: 'ফিড স্লাইভার সংখ্যা', labelEn: 'Feed Slivers', defaultValue: 8),
-      CalcInput(key: 'feedSliver', labelBn: 'ফিড স্লাইভার (g/m)', labelEn: 'Feed Sliver (g/m)', defaultValue: 4.5),
-      CalcInput(key: 'deliverySliver', labelBn: 'ডেলিভারি স্লাইভার (g/m)', labelEn: 'Delivery Sliver (g/m)', defaultValue: 4.5),
-      CalcInput(key: 'speed', labelBn: 'ডেলিভারি স্পিড (মিটার/মিনিট)', labelEn: 'Delivery Speed (m/min)', defaultValue: 300),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 80),
+      CalcInput(key: 'feedSliver', labelBn: 'ফিড স্লাইভার', labelEn: 'Feed Sliver', unit: 'g/m', defaultValue: 4.5),
+      CalcInput(key: 'deliverySliver', labelBn: 'ডেলিভারি স্লাইভার', labelEn: 'Delivery Sliver', unit: 'g/m', defaultValue: 4.5),
+      CalcInput(key: 'speed', labelBn: 'ডেলিভারি স্পিড', labelEn: 'Delivery Speed', unit: 'm/min', defaultValue: 300),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 80),
     ],
     compute: (v, _) => [
       r('ড্রাফট', 'Draft',
@@ -1346,10 +1353,10 @@ final List<CalcDef> allCalculators = [
     hasMainResult: false,
     inputs: const [
       CalcInput(key: 'nips', labelBn: 'নিপস/মিনিট', labelEn: 'Nips/min', defaultValue: 300),
-      CalcInput(key: 'feed', labelBn: 'ফিড/নিপ (mm)', labelEn: 'Feed per Nip (mm)', defaultValue: 6),
-      CalcInput(key: 'lap', labelBn: 'ল্যাপ ওজন (g/m)', labelEn: 'Lap Weight (g/m)', defaultValue: 70),
-      CalcInput(key: 'noil', labelBn: 'নয়েল (%)', labelEn: 'Noil (%)', defaultValue: 15),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 85),
+      CalcInput(key: 'feed', labelBn: 'ফিড/নিপ', labelEn: 'Feed per Nip', unit: 'mm', defaultValue: 6),
+      CalcInput(key: 'lap', labelBn: 'ল্যাপ ওজন', labelEn: 'Lap Weight', unit: 'g/m', defaultValue: 70),
+      CalcInput(key: 'noil', labelBn: 'নয়েল', labelEn: 'Noil', unit: '%', defaultValue: 15),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 85),
     ],
     compute: (v, _) {
       final fed = SpinningPrepFormulas.comberLapFedKgPerHour(v['nips']!, v['feed']!, v['lap']!);
@@ -1370,11 +1377,11 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'm/hr = Speed (m/min) × 60 × Eff%  •  kg/hr = m/hr × Ends × Tex / 10⁶',
     formulaEn: 'm/hr = Speed (m/min) × 60 × Eff%  •  kg/hr = m/hr × Ends × Tex / 10⁶',
     inputs: const [
-      CalcInput(key: 'speed', labelBn: 'ওয়ার্পিং স্পিড (মিটার/মিনিট)', labelEn: 'Warping Speed (m/min)', defaultValue: 600),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 70),
+      CalcInput(key: 'speed', labelBn: 'ওয়ার্পিং স্পিড', labelEn: 'Warping Speed', unit: 'm/min', defaultValue: 600),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 70),
       CalcInput(key: 'ends', labelBn: 'মোট এন্ড', labelEn: 'Total Ends', defaultValue: 5000),
-      CalcInput(key: 'ne', labelBn: 'ওয়ার্প কাউন্ট (Ne)', labelEn: 'Warp Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'beamLen', labelBn: 'বিম লেংথ (মিটার)', labelEn: 'Beam Length (m)', defaultValue: 10000),
+      CalcInput(key: 'ne', labelBn: 'ওয়ার্প কাউন্ট', labelEn: 'Warp Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'beamLen', labelBn: 'বিম লেংথ', labelEn: 'Beam Length', unit: 'm', defaultValue: 10000),
     ],
     compute: (v, _) {
       final mHr = WeavingPrepFormulas.warpingMetersPerHour(v['speed']!, v['eff']!);
@@ -1393,9 +1400,9 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'Add-on% = Pick-up% × Conc% / 100  •  Sized Wt = Unsized × (1 + Add-on%)',
     formulaEn: 'Add-on% = Pick-up% × Conc% / 100  •  Sized Wt = Unsized × (1 + Add-on%)',
     inputs: const [
-      CalcInput(key: 'unsized', labelBn: 'আনসাইজড ওয়ার্প (কেজি)', labelEn: 'Unsized Warp (kg)', defaultValue: 1000),
-      CalcInput(key: 'pickup', labelBn: 'ওয়েট পিক-আপ (%)', labelEn: 'Wet Pick-up (%)', defaultValue: 90),
-      CalcInput(key: 'conc', labelBn: 'বাথ কনসেন্ট্রেশন (%)', labelEn: 'Bath Concentration (%)', defaultValue: 11),
+      CalcInput(key: 'unsized', labelBn: 'আনসাইজড ওয়ার্প', labelEn: 'Unsized Warp', unit: 'kg', defaultValue: 1000),
+      CalcInput(key: 'pickup', labelBn: 'ওয়েট পিক-আপ', labelEn: 'Wet Pick-up', unit: '%', defaultValue: 90),
+      CalcInput(key: 'conc', labelBn: 'বাথ কনসেন্ট্রেশন', labelEn: 'Bath Concentration', unit: '%', defaultValue: 11),
     ],
     compute: (v, _) {
       final addon = WeavingPrepFormulas.sizeAddonPct(v['pickup']!, v['conc']!);
@@ -1417,10 +1424,10 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Speed (m/min) = π × Drum Dia (m) × RPM  •  kg/hr = Speed × 60 × Tex / 10⁶ × Eff%',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'drumDia', labelBn: 'ড্রাম ডায়ামিটার (মিটার)', labelEn: 'Drum Diameter (m)', defaultValue: 0.09),
+      CalcInput(key: 'drumDia', labelBn: 'ড্রাম ডায়ামিটার', labelEn: 'Drum Diameter', unit: 'm', defaultValue: 0.09),
       CalcInput(key: 'rpm', labelBn: 'ড্রাম RPM', labelEn: 'Drum RPM', defaultValue: 1500),
-      CalcInput(key: 'ne', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 80),
+      CalcInput(key: 'ne', labelBn: 'কাউন্ট', labelEn: 'Count', unit: 'Ne', defaultValue: 30),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 80),
       CalcInput(key: 'drums', labelBn: 'ড্রাম সংখ্যা', labelEn: 'Drums', defaultValue: 60),
     ],
     compute: (v, _) {
@@ -1444,9 +1451,9 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Normal Time = Observed × Rating%  •  SMV = Normal Time × (1 + Allowances%)',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'observed', labelBn: 'অবজার্ভড টাইম (মিনিট)', labelEn: 'Observed Time (min)', defaultValue: 10),
-      CalcInput(key: 'rating', labelBn: 'পারফরম্যান্স রেটিং (%)', labelEn: 'Performance Rating (%)', defaultValue: 110),
-      CalcInput(key: 'allowance', labelBn: 'অ্যালাউন্স (%)', labelEn: 'Allowances (%)', defaultValue: 15),
+      CalcInput(key: 'observed', labelBn: 'অবজার্ভড টাইম', labelEn: 'Observed Time', unit: 'min', defaultValue: 10),
+      CalcInput(key: 'rating', labelBn: 'পারফরম্যান্স রেটিং', labelEn: 'Performance Rating', unit: '%', defaultValue: 110),
+      CalcInput(key: 'allowance', labelBn: 'অ্যালাউন্স', labelEn: 'Allowances', unit: '%', defaultValue: 15),
     ],
     compute: (v, _) {
       final smv = IeFormulas.smvMin(v['observed']!, v['rating']!, v['allowance']!);
@@ -1465,9 +1472,9 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Takt (min) = Available Min / Target  •  Operators = SMV × Target / Available Min',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'target', labelBn: 'ডেইলি টার্গেট (পিস)', labelEn: 'Daily Target (pcs)', defaultValue: 1000),
+      CalcInput(key: 'target', labelBn: 'ডেইলি টার্গেট', labelEn: 'Daily Target', unit: 'pcs', defaultValue: 1000),
       CalcInput(key: 'availMin', labelBn: 'কাজের মিনিট/দিন', labelEn: 'Available Minutes/day', defaultValue: 480),
-      CalcInput(key: 'smv', labelBn: 'SMV (মিনিট)', labelEn: 'SMV (min)', defaultValue: 12),
+      CalcInput(key: 'smv', labelBn: 'SMV', labelEn: 'SMV', unit: 'min', defaultValue: 12),
       CalcInput(key: 'actualOps', labelBn: 'বর্তমান অপারেটর', labelEn: 'Current Operators', defaultValue: 30),
     ],
     compute: (v, _) {
@@ -1487,10 +1494,10 @@ final List<CalcDef> allCalculators = [
     formulaBn: 'Operators = (Target × SMV) / (Minutes × Eff%)  •  Capacity = Operators × Minutes × Eff% / SMV',
     formulaEn: 'Operators = (Target × SMV) / (Minutes × Eff%)  •  Capacity = Operators × Minutes × Eff% / SMV',
     inputs: const [
-      CalcInput(key: 'target', labelBn: 'ডেইলি টার্গেট (পিস)', labelEn: 'Daily Target (pcs)', defaultValue: 800),
-      CalcInput(key: 'smv', labelBn: 'SMV (মিনিট)', labelEn: 'SMV (min)', defaultValue: 12),
+      CalcInput(key: 'target', labelBn: 'ডেইলি টার্গেট', labelEn: 'Daily Target', unit: 'pcs', defaultValue: 800),
+      CalcInput(key: 'smv', labelBn: 'SMV', labelEn: 'SMV', unit: 'min', defaultValue: 12),
       CalcInput(key: 'minutes', labelBn: 'কাজের মিনিট/দিন', labelEn: 'Working Minutes/day', defaultValue: 480),
-      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 75),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 75),
       CalcInput(key: 'availOps', labelBn: 'উপলব্ধ অপারেটর', labelEn: 'Available Operators', defaultValue: 30),
     ],
     compute: (v, _) {
@@ -1510,9 +1517,9 @@ final List<CalcDef> allCalculators = [
     formulaEn: 'Availability% = (Planned − Downtime) / Planned × 100  •  OEE = Avail × Perf × Quality / 10,000',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'planned', labelBn: 'পরিকল্পিত সময় (মিনিট)', labelEn: 'Planned Time (min)', defaultValue: 480),
-      CalcInput(key: 'downtime', labelBn: 'ডাউনটাইম (মিনিট)', labelEn: 'Downtime (min)', defaultValue: 48),
-      CalcInput(key: 'idealCycle', labelBn: 'আইডিয়াল সাইকেল (মিনিট/পিস)', labelEn: 'Ideal Cycle Time (min/pc)', defaultValue: 0.48),
+      CalcInput(key: 'planned', labelBn: 'পরিকল্পিত সময়', labelEn: 'Planned Time', unit: 'min', defaultValue: 480),
+      CalcInput(key: 'downtime', labelBn: 'ডাউনটাইম', labelEn: 'Downtime', unit: 'min', defaultValue: 48),
+      CalcInput(key: 'idealCycle', labelBn: 'আইডিয়াল সাইকেল', labelEn: 'Ideal Cycle Time', unit: 'min/pc', defaultValue: 0.48),
       CalcInput(key: 'total', labelBn: 'মোট পিস', labelEn: 'Total Pieces', defaultValue: 765),
       CalcInput(key: 'good', labelBn: 'ভালো পিস', labelEn: 'Good Pieces', defaultValue: 750),
     ],
@@ -1537,9 +1544,9 @@ final List<CalcDef> allCalculators = [
     hasMainResult: false,
     inputs: const [
       CalcInput(key: 'use', labelBn: 'ফুয়েল ব্যবহার/ঘণ্টা (L বা m³)', labelEn: 'Fuel Use per Hour (L or m³)', defaultValue: 10),
-      CalcInput(key: 'hours', labelBn: 'চলার সময় (ঘণ্টা)', labelEn: 'Operating Hours', defaultValue: 8),
+      CalcInput(key: 'hours', labelBn: 'চলার সময়', labelEn: 'Operating Time', unit: 'h', defaultValue: 8),
       CalcInput(key: 'factor', labelBn: 'এমিশন ফ্যাক্টর (kg CO₂/ইউনিট)', labelEn: 'Emission Factor (kg CO₂/unit)', defaultValue: 2.68),
-      CalcInput(key: 'price', labelBn: 'ফুয়েল দাম (প্রতি ইউনিট)', labelEn: 'Fuel Price (per unit)', defaultValue: 100),
+      CalcInput(key: 'price', labelBn: 'ফুয়েল দাম', labelEn: 'Fuel Price', unit: 'per unit', defaultValue: 100),
     ],
     compute: (v, _) {
       final total = IeFormulas.fuelTotalUsed(v['use']!, v['hours']!);

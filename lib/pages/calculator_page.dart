@@ -61,6 +61,22 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   String? _lastSavedInputsKey;
   bool _userEdited = false;
 
+  /// The formula card, so the ⋮ menu ("সূত্র দেখুন") can expand it and
+  /// scroll it into view.
+  final _formulaKey = GlobalKey<FormulaBoxState>();
+
+  /// Expands the formula card and scrolls it into view (⋮ menu item).
+  void _showFormula() {
+    _formulaKey.currentState?.expand();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _formulaKey.currentContext;
+      if (ctx != null && mounted) {
+        Scrollable.ensureVisible(ctx,
+            duration: const Duration(milliseconds: 300), alignment: 0.0);
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -313,12 +329,20 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     final accent = categoryColor(
         def.category, Theme.of(context).brightness == Brightness.dark);
     final scheme = Theme.of(context).colorScheme;
-    // Sticky strip: only calculators with ONE headline result get it —
-    // the first result is the main one, the rest stay in the card below.
+    // Sticky strip: only calculators with ONE headline result AND 3+
+    // inputs get it (CalcDef.showStickyStrip) — short pages show the
+    // result card right below the inputs, so the strip only duplicated
+    // the same number. The first result is the main one; the rest stay
+    // in the card below.
     final mainResult =
-        def.hasMainResult && _results != null && _results!.isNotEmpty
+        def.showStickyStrip && _results != null && _results!.isNotEmpty
             ? _results!.first
             : null;
+    // The report link and the ⋮ menu share these prefilled details.
+    final reportDetails = [
+      for (final input in def.inputs)
+        '${input.label(isBn)}: ${_controllerFor(input).text.trim()}${input.unit.isNotEmpty ? ' ${input.unit}' : ''}',
+    ].join(', ');
 
     return Scaffold(
       appBar: AppBar(
@@ -337,10 +361,21 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
               showFavoriteSnackBar(context, isBn, !isFav);
             },
           ),
-          DecimalsMenu(
+          // Round 5: one clear ⋮ menu — Share, Show formula, Report a
+          // wrong formula, then the decimal places setting.
+          CalculatorMenu(
             isBn: isBn,
+            shareEnabled: _results != null,
+            onShare: () => _shareResults(def, isBn),
+            onShowFormula: _showFormula,
+            onReportError: () => openFeedback(
+              context,
+              isBn: isBn,
+              calculatorName: def.title(isBn),
+              details: reportDetails,
+            ),
             decimals: decimals,
-            onSelected: (d) async {
+            onDecimalsSelected: (d) async {
               setResultDecimals(d);
               await ref
                   .read(decimalsProvider.notifier)
@@ -351,7 +386,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       ),
       body: Column(
         children: [
-          if (def.hasMainResult)
+          if (def.showStickyStrip)
             StickyResultStrip(
               label: mainResult?.label(isBn) ?? tr('result', isBn),
               value: mainResult?.value ?? '—',
@@ -359,7 +394,9 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
             ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              // 32dp of air at the scroll end so the last card sits
+              // fully above the pinned bar (round 5).
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
                 // Premium category chip.
                 Align(
@@ -388,6 +425,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                 ),
                 const SizedBox(height: 16),
                 FormulaBox(
+                  key: _formulaKey,
                   lines: def.formulaLines(isBn),
                   notes: def.formulaNotes(isBn),
                   note: def.formulaNote(isBn).isEmpty
@@ -464,10 +502,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                 ReportErrorButton(
                   calculatorName: def.title(isBn),
                   isBn: isBn,
-                  details: [
-                    for (final input in def.inputs)
-                      '${input.label(isBn)}: ${_controllerFor(input).text.trim()}${input.unit.isNotEmpty ? ' ${input.unit}' : ''}',
-                  ].join(', '),
+                  details: reportDetails,
                 ),
                 const SizedBox(height: 24),
                 RelatedCalculators(
@@ -478,11 +513,12 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
               ],
             ),
           ),
-          // Thumb-zone action bar: the save action pinned at the bottom,
-          // full width (mobile-app-ui-design skill). Results are live,
-          // so this button's job is saving to history — it is the
-          // PRIMARY BLUE FilledButton now, not the old dark-red
-          // ElevatedButton (red reads as delete/danger).
+          // Thumb-zone action bar: pinned at the bottom, full width
+          // (mobile-app-ui-design skill). Round 5: the manual save is
+          // a SMALL secondary (tonal) button now — the silent
+          // debounced auto-save already saves valid results to
+          // history, so the manual button no longer needs to dominate
+          // the bar. Reset keeps its outlined style.
           Container(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             decoration: BoxDecoration(
@@ -492,12 +528,16 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
             child: SafeArea(
               top: false,
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Expanded(
+                  Flexible(
                     child: PressableScale(
-                      child: FilledButton(
+                      child: FilledButton.tonalIcon(
                         onPressed: () => _calculate(def, isBn),
-                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('saveToHistory', isBn))),
+                        icon: const Icon(Icons.history, size: 18),
+                        label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(tr('saveToHistory', isBn))),
                       ),
                     ),
                   ),
@@ -560,6 +600,46 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
   Timer? _autoSaveTimer;
   String? _lastSavedInputsKey;
   bool _userEdited = false;
+
+  /// The formula card, so the ⋮ menu ("সূত্র দেখুন") can expand it and
+  /// scroll it into view.
+  final _formulaKey = GlobalKey<FormulaBoxState>();
+
+  /// Expands the formula card and scrolls it into view (⋮ menu item).
+  void _showFormula() {
+    _formulaKey.currentState?.expand();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _formulaKey.currentContext;
+      if (ctx != null && mounted) {
+        Scrollable.ensureVisible(ctx,
+            duration: const Duration(milliseconds: 300), alignment: 0.0);
+      }
+    });
+  }
+
+  /// Shares the four converted values (used by the ⋮ menu and by the
+  /// Copy/Share row below the fields).
+  Future<void> _shareAll() async {
+    final isBn = ref.read(isBnProvider);
+    final text = buildShareText(
+      title: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion',
+      inputs: const [],
+      results: [
+        ('Ne', _ne.text),
+        ('Tex', _tex.text),
+        ('Denier', _denier.text),
+        ('Nm', _nm.text),
+      ],
+      formula: 'Tex = 590.5 / Ne  •  Denier = 5315 / Ne  •  Nm = Ne × 1.693',
+      isBn: isBn,
+    );
+    await SharePlus.instance.share(ShareParams(
+        text: text, subject: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion'));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('shared', isBn))),
+    );
+  }
 
   @override
   void initState() {
@@ -769,10 +849,20 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
               showFavoriteSnackBar(context, isBn, !isFav);
             },
           ),
-          DecimalsMenu(
+          // Round 5: one clear ⋮ menu — Share, Show formula, Report a
+          // wrong formula, then the decimal places setting.
+          CalculatorMenu(
             isBn: isBn,
+            onShare: _shareAll,
+            onShowFormula: _showFormula,
+            onReportError: () => openFeedback(
+              context,
+              isBn: isBn,
+              calculatorName: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion',
+              details: _allCounts,
+            ),
             decimals: decimals,
-            onSelected: (d) async {
+            onDecimalsSelected: (d) async {
               setResultDecimals(d);
               await ref
                   .read(decimalsProvider.notifier)
@@ -785,6 +875,7 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           FormulaBox(
+            key: _formulaKey,
             lines: const [
               'Tex = 590.5 / Ne',
               'Denier = 5315 / Ne',
@@ -849,18 +940,25 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
             const SizedBox(height: 16),
           ] else
             const SizedBox(height: 16),
+          // Round 5: the manual save is a small secondary (tonal)
+          // button — the silent debounced auto-save already saves
+          // valid values to history.
           Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Expanded(
+              Flexible(
                 child: PressableScale(
-                  child: FilledButton(
+                  child: FilledButton.tonalIcon(
                     onPressed: () {
                       _saveHistory();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(tr('savedToHistory', isBn))),
                       );
                     },
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('saveToHistory', isBn))),
+                    icon: const Icon(Icons.history, size: 18),
+                    label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(tr('saveToHistory', isBn))),
                   ),
                 ),
               ),
@@ -891,29 +989,7 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
               const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final text = buildShareText(
-                      title: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion',
-                      inputs: const [],
-                      results: [
-                        ('Ne', _ne.text),
-                        ('Tex', _tex.text),
-                        ('Denier', _denier.text),
-                        ('Nm', _nm.text),
-                      ],
-                      formula:
-                          'Tex = 590.5 / Ne  •  Denier = 5315 / Ne  •  Nm = Ne × 1.693',
-                      isBn: isBn,
-                    );
-                    await SharePlus.instance.share(ShareParams(
-                        text: text,
-                        subject:
-                            isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion'));
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(tr('shared', isBn))),
-                    );
-                  },
+                  onPressed: _shareAll,
                   icon: const Icon(Icons.share, size: 18),
                   label: Text(tr('share', isBn)),
                 ),
@@ -987,6 +1063,59 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   Timer? _autoSaveTimer;
   String? _lastSavedInputsKey;
   bool _userEdited = false;
+
+  /// The formula card, so the ⋮ menu ("সূত্র দেখুন") can expand it and
+  /// scroll it into view.
+  final _formulaKey = GlobalKey<FormulaBoxState>();
+
+  /// Expands the formula card and scrolls it into view (⋮ menu item).
+  void _showFormula() {
+    _formulaKey.currentState?.expand();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _formulaKey.currentContext;
+      if (ctx != null && mounted) {
+        Scrollable.ensureVisible(ctx,
+            duration: const Duration(milliseconds: 300), alignment: 0.0);
+      }
+    });
+  }
+
+  /// Shares the AQL result (used by the ⋮ menu and the result card).
+  void _shareAql(bool isBn) {
+    final r = _result;
+    if (r == null) return;
+    final found = int.tryParse(_defects.text.trim()) ?? 0;
+    final text = buildShareText(
+      title: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
+      inputs: [
+        (tr('lotSize', isBn), _lot.text.trim()),
+        (tr('aqlLevel', isBn), _aql),
+        (tr('inspectionLevel', isBn), _level),
+        (tr('defectsFound', isBn), _defects.text.trim()),
+      ],
+      results: [
+        (tr('sampleSize', isBn), '${r.sample}'),
+        ('Accept (Ac)', '${r.accept}'),
+        ('Reject (Re)', '${r.reject}'),
+        (
+          tr('verdict', isBn),
+          found <= r.accept ? tr('pass', isBn) : tr('fail', isBn)
+        ),
+      ],
+      formula: 'ISO 2859-1 — General Inspection Level II (G2) default',
+      isBn: isBn,
+    );
+    SharePlus.instance
+        .share(ShareParams(
+            text: text, subject: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling'))
+        .then((_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('shared', isBn))),
+        );
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -1116,12 +1245,29 @@ class _AqlPageState extends ConsumerState<AqlPage> {
               showFavoriteSnackBar(context, isBn, !isFav);
             },
           ),
+          // Round 5: one clear ⋮ menu — Share, Show formula, Report a
+          // wrong formula. No decimals section: AQL results are
+          // integers, so the setting does not apply here.
+          CalculatorMenu(
+            isBn: isBn,
+            shareEnabled: _result != null,
+            onShare: () => _shareAql(isBn),
+            onShowFormula: _showFormula,
+            onReportError: () => openFeedback(
+              context,
+              isBn: isBn,
+              calculatorName: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
+              details:
+                  'Lot ${_lot.text.trim()} • AQL $_aql • Level $_level • Defects ${_defects.text.trim()}',
+            ),
+          ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           FormulaBox(
+            key: _formulaKey,
             lines: const [
               'ISO 2859-1 — General Inspection Level II (G2) default'
             ],
@@ -1131,6 +1277,9 @@ class _AqlPageState extends ConsumerState<AqlPage> {
           NumField(
               label: tr('lotSize', isBn),
               controller: _lot,
+              // Round 5 unit rule: the unit lives inside the field
+              // (suffix), the label is the plain name.
+              unit: 'pcs',
               onChanged: (_) {
                 _userEdited = true;
                 _recompute();
@@ -1198,13 +1347,18 @@ class _AqlPageState extends ConsumerState<AqlPage> {
             },
           ),
           const SizedBox(height: 16),
+          // Round 5: the manual save is a small secondary (tonal)
+          // button — the silent debounced auto-save already saves
+          // valid values to history.
           Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Expanded(
+              Flexible(
                 child: PressableScale(
-                  child: FilledButton(
+                  child: FilledButton.tonalIcon(
                       onPressed: () => _calculate(isBn),
-                      child: FittedBox(
+                      icon: const Icon(Icons.history, size: 18),
+                      label: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(tr('saveToHistory', isBn)))),
                 ),
@@ -1222,41 +1376,7 @@ class _AqlPageState extends ConsumerState<AqlPage> {
               isBn: isBn,
               onCopy: (_) => ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(tr('copied', isBn)))),
-              onShare: () {
-                final r = _result!;
-                final text = buildShareText(
-                  title: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
-                  inputs: [
-                    (tr('lotSize', isBn), _lot.text.trim()),
-                    (tr('aqlLevel', isBn), _aql),
-                    (tr('inspectionLevel', isBn), _level),
-                    (tr('defectsFound', isBn), _defects.text.trim()),
-                  ],
-                  results: [
-                    (tr('sampleSize', isBn), '${r.sample}'),
-                    ('Accept (Ac)', '${r.accept}'),
-                    ('Reject (Re)', '${r.reject}'),
-                    (
-                      tr('verdict', isBn),
-                      found <= r.accept ? tr('pass', isBn) : tr('fail', isBn)
-                    ),
-                  ],
-                  formula:
-                      'ISO 2859-1 — General Inspection Level II (G2) default',
-                  isBn: isBn,
-                );
-                SharePlus.instance
-                    .share(ShareParams(
-                        text: text,
-                        subject: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling'))
-                    .then((_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(tr('shared', isBn))),
-                    );
-                  }
-                });
-              },
+              onShare: () => _shareAql(isBn),
               results: [
                 rt(tr('lotRange', isBn), tr('lotRange', isBn), _result!.range),
                 CalcResult(
@@ -1324,9 +1444,57 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
 
   static const Map<String, List<String>> _dirs = {
     'length': ['m→yd', 'yd→m', 'cm→in', 'in→cm'],
-    'weight': ['kg→lb', 'lb→kg', 'g→oz'],
+    // Every direction has its reverse (round 5: the swap button needs
+    // oz→g too — it was missing, so g→oz could not be swapped).
+    'weight': ['kg→lb', 'lb→kg', 'g→oz', 'oz→g'],
     'temperature': ['°C→°F', '°F→°C'],
   };
+
+  /// The formula card, so the ⋮ menu ("সূত্র দেখুন") can expand it and
+  /// scroll it into view.
+  final _formulaKey = GlobalKey<FormulaBoxState>();
+
+  /// Expands the formula card and scrolls it into view (⋮ menu item).
+  void _showFormula() {
+    _formulaKey.currentState?.expand();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _formulaKey.currentContext;
+      if (ctx != null && mounted) {
+        Scrollable.ensureVisible(ctx,
+            duration: const Duration(milliseconds: 300), alignment: 0.0);
+      }
+    });
+  }
+
+  /// Swaps From ↔ To (m→yd becomes yd→m): the entered value stays,
+  /// the live result recomputes immediately.
+  void _swapDirection() {
+    final parts = _dir.split('→');
+    if (parts.length != 2) return;
+    setState(() => _dir = '${parts[1]}→${parts[0]}');
+  }
+
+  /// Shares the conversion (used by the ⋮ menu and the result card).
+  Future<void> _shareUnit(double out, bool isBn) async {
+    final text = buildShareText(
+      title: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter',
+      inputs: [
+        (tr('fromValue', isBn), '${_value.text.trim()} ${_dir.split('→').first}'),
+      ],
+      results: [
+        (isBn ? 'ফলাফল' : 'Result',
+            '${formatDecimal(out)} ${_dir.split('→').last}'),
+      ],
+      formula: _dir,
+      isBn: isBn,
+    );
+    await SharePlus.instance.share(ShareParams(
+        text: text, subject: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter'));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('shared', isBn))),
+    );
+  }
 
   double _convert(double v) {
     switch (_dir) {
@@ -1344,6 +1512,8 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
         return UnitConverters.lbToKg(v);
       case 'g→oz':
         return UnitConverters.gramToOunce(v);
+      case 'oz→g':
+        return UnitConverters.ounceToGram(v);
       case '°C→°F':
         return UnitConverters.celsiusToFahrenheit(v);
       case '°F→°C':
@@ -1381,6 +1551,7 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
     });
     final prefs = ref.read(sharedPrefsProvider);
     final isFav = ref.watch(favoritesProvider).contains('co-unit');
+    final scheme = Theme.of(context).colorScheme;
     final v = double.tryParse(_value.text.trim());
     final out = v == null ? null : _convert(v);
     return Scaffold(
@@ -1398,10 +1569,21 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
               showFavoriteSnackBar(context, isBn, !isFav);
             },
           ),
-          DecimalsMenu(
+          // Round 5: one clear ⋮ menu — Share, Show formula, Report a
+          // wrong formula, then the decimal places setting.
+          CalculatorMenu(
             isBn: isBn,
+            shareEnabled: out != null,
+            onShare: () => _shareUnit(out!, isBn),
+            onShowFormula: _showFormula,
+            onReportError: () => openFeedback(
+              context,
+              isBn: isBn,
+              calculatorName: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter',
+              details: '${_value.text.trim()} $_dir',
+            ),
             decimals: decimals,
-            onSelected: (d) async {
+            onDecimalsSelected: (d) async {
               setResultDecimals(d);
               await ref
                   .read(decimalsProvider.notifier)
@@ -1412,21 +1594,20 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
       ),
       body: Column(
         children: [
-          // One main result, so the unit converter gets the sticky
-          // strip: the converted value stays visible while typing.
-          StickyResultStrip(
-            label: tr('result', isBn),
-            value: out == null ? '—' : formatDecimal(out),
-            unit: out == null ? '' : _dir.split('→').last,
-          ),
+          // Round 5: NO sticky strip here — the result card sits right
+          // below the inputs, so the strip only duplicated the same
+          // number (and its translucent background made the formula
+          // card under it look half-cut).
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              // 32dp of air at the scroll end, like the generic page.
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
                 // The formula was missing on this page — every calculator
                 // page shows one, so the conversion factors live here,
                 // one per line in the collapsible card.
                 FormulaBox(
+                  key: _formulaKey,
                   lines: const [
                     '1 m = 1.0936 yd',
                     '1 yd = 0.9144 m',
@@ -1441,6 +1622,10 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
                 ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
+            // A fresh key so Reset (and a type change) actually shows
+            // the restored value — initialValue is ignored after the
+            // first build without one.
+            key: ValueKey('type-$_type'),
             initialValue: _type,
             decoration: InputDecoration(labelText: tr('unitType', isBn)),
             items: [
@@ -1458,17 +1643,42 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
             }),
           ),
           const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            initialValue: _dir,
-            items: _dirs[_type]!
-                .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                .toList(),
-            onChanged: (nv) => setState(() => _dir = nv!),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('dir-$_dir'),
+                  initialValue: _dir,
+                  items: _dirs[_type]!
+                      .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                      .toList(),
+                  onChanged: (nv) => setState(() => _dir = nv!),
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Swap From ↔ To in one tap (m→yd becomes yd→m): the
+              // value stays, the result recomputes immediately.
+              IconButton(
+                tooltip: tr('swap', isBn),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  backgroundColor: scheme.primary.withValues(alpha: 0.12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: Icon(Icons.swap_horiz,
+                    size: 26, color: scheme.primary),
+                onPressed: _swapDirection,
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           NumField(
               label: tr('fromValue', isBn),
               controller: _value,
+              // Round 5 unit rule: the From unit lives inside the
+              // field (suffix), e.g. "100 m".
+              unit: _dir.split('→').first,
               onChanged: (_) => setState(() {})),
           const SizedBox(height: 16),
           if (out != null)
@@ -1476,53 +1686,17 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
               isBn: isBn,
               onCopy: (_) => ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(tr('copied', isBn)))),
-              onShare: () {
-                final text = buildShareText(
-                  title: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter',
-                  inputs: [
-                    (
-                      tr('fromValue', isBn),
-                      '${_value.text.trim()} ${_dir.split('→').first}'
-                    ),
-                  ],
-                  results: [
-                    (
-                      isBn ? 'ফলাফল' : 'Result',
-                      '${formatDecimal(out)} ${_dir.split('→').last}'
-                    ),
-                  ],
-                  formula: _dir,
-                  isBn: isBn,
-                );
-                SharePlus.instance
-                    .share(ShareParams(
-                        text: text,
-                        subject: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter'))
-                    .then((_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(tr('shared', isBn))),
-                    );
-                  }
-                });
-              },
+              onShare: () => _shareUnit(out, isBn),
               results: [
                 CalcResult(
                     labelBn: 'ফলাফল',
                     labelEn: 'Result',
-                    value: formatDecimal(out))
+                    value: formatDecimal(out),
+                    // Round 5: the big number carries its unit —
+                    // "109.36 yd", not a bare number.
+                    unit: _dir.split('→').last)
               ],
             ),
-          if (out != null) ...[
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton(
-                onPressed: _reset,
-                child: Text(tr('reset', isBn)),
-              ),
-            ),
-          ],
           const SizedBox(height: 16),
           ReportErrorButton(
             calculatorName: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter',
@@ -1536,6 +1710,30 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
             onTap: (id) => context.push('/calc/$id'),
           ),
               ],
+            ),
+          ),
+          // Round 5: the SAME pinned bottom bar as every other
+          // calculator screen (same height, style, position) — the
+          // old Reset sat alone and tiny inside the list. No history
+          // on the unit converter, so the bar holds Reset only.
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              border: Border(top: BorderSide(color: scheme.outlineVariant)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _reset,
+                      child: Text(tr('reset', isBn)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

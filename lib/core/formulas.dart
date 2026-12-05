@@ -548,6 +548,7 @@ class UnitConverters {
   static double kgToLb(double kg) => kg * 2.20462;
   static double lbToKg(double lb) => lb / 2.20462;
   static double gramToOunce(double g) => g / 28.3495;
+  static double ounceToGram(double oz) => oz * 28.3495;
   static double celsiusToFahrenheit(double c) => c * 9 / 5 + 32;
   static double fahrenheitToCelsius(double f) => (f - 32) * 5 / 9;
 }

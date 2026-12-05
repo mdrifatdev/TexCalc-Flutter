@@ -256,11 +256,19 @@ class FormulaBox extends StatefulWidget {
   final bool isBn;
 
   @override
-  State<FormulaBox> createState() => _FormulaBoxState();
+  State<FormulaBox> createState() => FormulaBoxState();
 }
 
-class _FormulaBoxState extends State<FormulaBox> {
+/// Public state so a calculator page's ⋮ menu ("সূত্র দেখুন") can expand
+/// the card and scroll it into view: the page holds a
+/// GlobalKey<FormulaBoxState> and calls [expand].
+class FormulaBoxState extends State<FormulaBox> {
   bool _expanded = false;
+
+  /// Expands the card (no-op when already open).
+  void expand() {
+    if (!_expanded) setState(() => _expanded = true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -381,15 +389,18 @@ class _FormulaBoxState extends State<FormulaBox> {
 }
 
 /// Sticky result strip: a small (52px) bar pinned directly under the
-/// AppBar on single-main-result calculator pages. LEFT the main result
-/// label, RIGHT the value with its unit in small type (so it never
-/// wraps). It is NEVER hidden — before any result exists it shows "—"
-/// so the layout never jumps. Light-blue tint + a thin bottom border
-/// (and a soft shadow) keep it separate from scrolled content; the
-/// number fades (AnimatedSwitcher) when the result changes. It sits
-/// above the scrollable inputs in the page Column, so the keyboard
-/// opening never covers it. Multi-result calculators (count conversion)
-/// get no strip — only the detailed result card.
+/// AppBar on single-main-result calculator pages with 3+ inputs (see
+/// CalcDef.showStickyStrip). LEFT the main result label, RIGHT the value
+/// with its unit in small type (so it never wraps). It is NEVER hidden —
+/// before any result exists it shows "—" so the layout never jumps.
+/// Round 5: the background is FULLY OPAQUE (primaryContainer, no alpha)
+/// with a clear bottom border — the old 45% alpha tint let scrolled
+/// content show through the bar, so the formula card under it looked
+/// half-cut. The number fades (AnimatedSwitcher) when the result
+/// changes. It sits above the scrollable inputs in the page Column, so
+/// the keyboard opening never covers it. Multi-result calculators
+/// (count conversion) and short 1–2-input pages get no strip — only the
+/// detailed result card.
 class StickyResultStrip extends StatelessWidget {
   const StickyResultStrip({
     super.key,
@@ -407,9 +418,9 @@ class StickyResultStrip extends StatelessWidget {
     return Container(
       height: 52,
       decoration: BoxDecoration(
-        color: scheme.primaryContainer.withValues(alpha: 0.45),
-        border:
-            Border(bottom: BorderSide(color: scheme.outlineVariant)),
+        // Opaque: scrolled content must never show through the bar.
+        color: scheme.primaryContainer,
+        border: Border(bottom: BorderSide(color: scheme.outline)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
@@ -507,9 +518,17 @@ class RelatedCalculators extends StatelessWidget {
                   borderRadius: BorderRadius.circular(2),
                 )),
             const SizedBox(width: 8),
-            Text(tr('relatedCalculators', isBn),
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.bold)),
+            // Bangla heading is long: at 2.0x text scale it overflows
+            // a plain Row (wv-roll @2.0x: +331px). Scale it down instead.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(tr('relatedCalculators', isBn),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -546,47 +565,104 @@ class RelatedCalculators extends StatelessWidget {
   }
 }
 
-/// Decimal-places menu for a calculator page AppBar (⋮): 2 / 3 / 4
-/// places, with a check on the current value. The page applies the
-/// choice via [decimalsProvider] and recomputes its results.
-class DecimalsMenu extends StatelessWidget {
-  const DecimalsMenu({
+/// The calculator page ⋮ menu (round 5): one clear menu instead of a
+/// decimals-only popup — Share, Show formula (expands the formula card
+/// and scrolls it into view), Report a wrong formula, then the decimal
+/// places setting (2 / 3 / 4, checked). [decimals] null means the page
+/// has no decimal setting (AQL results are integers) and the section is
+/// omitted. Share is disabled while there is no result to share.
+class CalculatorMenu extends StatelessWidget {
+  const CalculatorMenu({
     super.key,
     required this.isBn,
-    required this.decimals,
-    required this.onSelected,
+    required this.onShare,
+    required this.onShowFormula,
+    required this.onReportError,
+    this.shareEnabled = true,
+    this.decimals,
+    this.onDecimalsSelected,
   });
   final bool isBn;
-  final int decimals;
-  final void Function(int decimals) onSelected;
+  final VoidCallback onShare;
+  final VoidCallback onShowFormula;
+  final VoidCallback onReportError;
+  final bool shareEnabled;
+
+  /// Null hides the decimals section.
+  final int? decimals;
+  final void Function(int decimals)? onDecimalsSelected;
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<int>(
-      tooltip: tr('decimals', isBn),
+    final scheme = Theme.of(context).colorScheme;
+    return PopupMenuButton<String>(
+      tooltip: tr('menu', isBn),
       icon: const Icon(Icons.more_vert),
-      onSelected: onSelected,
+      onSelected: (value) {
+        switch (value) {
+          case 'share':
+            onShare();
+          case 'formula':
+            onShowFormula();
+          case 'report':
+            onReportError();
+          case 'dec-2':
+            onDecimalsSelected?.call(2);
+          case 'dec-3':
+            onDecimalsSelected?.call(3);
+          case 'dec-4':
+            onDecimalsSelected?.call(4);
+        }
+      },
       itemBuilder: (context) => [
-        PopupMenuItem<int>(
-          enabled: false,
-          child: Text(
-            tr('decimals', isBn),
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+        PopupMenuItem<String>(
+          value: 'share',
+          enabled: shareEnabled,
+          child: _menuLabel(tr('share', isBn)),
+        ),
+        PopupMenuItem<String>(
+          value: 'formula',
+          child: _menuLabel(tr('showFormula', isBn)),
+        ),
+        PopupMenuItem<String>(
+          value: 'report',
+          child: _menuLabel(tr('reportError', isBn)),
+        ),
+        if (decimals != null) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem<String>(
+            enabled: false,
+            child: Text(
+              tr('decimals', isBn),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
-        ),
-        for (final d in const [2, 3, 4])
-          CheckedPopupMenuItem<int>(
-            value: d,
-            checked: decimals == d,
-            child: Text('$d ${tr('decimalPlaces', isBn)}'),
-          ),
+          for (final d in const [2, 3, 4])
+            CheckedPopupMenuItem<String>(
+              value: 'dec-$d',
+              checked: decimals == d,
+              child: Text('$d ${tr('decimalPlaces', isBn)}'),
+            ),
+        ],
       ],
     );
   }
+
+  // Plain text items (no leading icon): the Material popup menu is
+  // capped at 280dp wide, and the Bangla report label
+  // 'ফর্মুলা ভুল? জানান' is 254px at 14px — with an icon + 12px gap
+  // the row needs 286px and overflows by 30px. Single-line +
+  // ellipsis also keeps the menu safe at large text scales, where
+  // the label can only be cut, never crash.
+  Widget _menuLabel(String label) => Text(
+        label,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+      );
 }
 
 class ResultCard extends StatelessWidget {

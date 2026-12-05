@@ -350,10 +350,28 @@ class _HomePageState extends ConsumerState<HomePage>
       // be unreadable on a white dock.
       // The GlobalKey measures the dock's real height (bar + margins +
       // safe-area inset) so the tabs can pad their content clear of it.
+      // Responsive: on tablets the dock caps at 520dp and centres —
+      // a full-width bar at 768dp+ looked like a desktop toolbar, not
+      // a floating pill. Phones are unaffected (viewport < 520dp).
+      // A Row (not Center) does the centring: Center expands to fill
+      // the height the Scaffold offers the bottom bar, which broke
+      // the _dockKey height measurement (dock read ~844dp tall and
+      // the list's bottom padding blew out to 864dp). A Row sizes its
+      // height to its child, so the dock stays ~98dp tall.
       bottomNavigationBar: SafeArea(
         key: _dockKey,
         top: false,
-        child: Container(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // Flexible bounds the pill to the Row's width: a bare
+            // ConstrainedBox inside a Row gets unbounded width and
+            // takes its full 520dp even on a 320dp phone (200px
+            // overflow). With Flexible it caps at min(viewport, 520).
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Container(
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.85),
@@ -428,6 +446,10 @@ class _HomePageState extends ConsumerState<HomePage>
               ),
             ),
           ),
+        ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -543,7 +565,8 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
       // too close to the AppBar); bottom padding is the measured dock
       // height floored by the live system inset + 20dp clearance, so the
       // last row never hides under it.
-      padding: EdgeInsets.fromLTRB(16, 24, 16, widget.bottomPadding),
+      padding: EdgeInsets.fromLTRB(
+          responsiveHPad(context), 24, responsiveHPad(context), widget.bottomPadding),
       children: [
         // Dashboard header: greeting + subtitle, one entrance animation.
         // Tightened: 22px greeting and md gaps so Popular sits closer.
@@ -706,6 +729,20 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
               // and nothing clips; at 1.0x this is exactly the old value.
               final textScale =
                   MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
+              // …and floor the tile height at the tile's real content
+              // height, because the width shrinks on narrow phones while
+              // the content does not: 12dp padding top+bottom (24) +
+              // 56dp glyph + 8dp + 4dp gaps (12) + title (2 lines ×
+              // 13px × 1.3) + count (11px × ~1.35) ≈ 141dp at 1.0x
+              // (measured; +2dp slack). The old fixed ratio overflowed
+              // by 19px at 320dp and 0.26px at 360dp — a tile can now
+              // only ever grow to fit its content, never shrink under it.
+              final tileW = (constraints.maxWidth -
+                      (cols - 1) * ExpressiveSpacing.md) /
+                  cols;
+              final contentH = 94 + 49 * textScale;
+              final tileH =
+                  math.max(tileW / (wide ? 1.2 : 0.72), contentH);
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -713,7 +750,7 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
                   crossAxisCount: cols,
                   crossAxisSpacing: ExpressiveSpacing.md,
                   mainAxisSpacing: ExpressiveSpacing.md,
-                  childAspectRatio: (wide ? 1.2 : 0.72) / textScale,
+                  childAspectRatio: tileW / tileH,
                 ),
                 itemCount: categories.length,
                 itemBuilder: (context, i) {
@@ -967,16 +1004,20 @@ Widget _offlineBadge(BuildContext context, bool isBn) {
       children: [
         Icon(Icons.check_circle, size: 12, color: green),
         const SizedBox(width: 4),
-        // Flexible + ellipsis: at very large font sizes (2.0x) the
-        // Bangla text is wider than the screen — it truncates instead
-        // of overflowing the row.
+        // FittedBox (scaleDown) instead of ellipsis: the badge must
+        // never truncate — at 2.0x on a 320dp phone the Bangla label
+        // is wider than the badge's flex-1 share and ellipsized. The
+        // outer Flexible bounds the FittedBox, so it scales the text
+        // down to fit (same pattern as _statChip, no ellipsis anywhere).
         Flexible(
-          child: Text(
-            tr('offlineShort', isBn),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w600, color: green),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              tr('offlineShort', isBn),
+              maxLines: 1,
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w600, color: green),
+            ),
           ),
         ),
       ],

@@ -24,7 +24,8 @@ class CategoryPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(cat.title(isBn))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+            responsiveHPad(context), 12, responsiveHPad(context), 24),
         children: [
           // Category banner: solid category tint (Editorial Ink — flat,
           // no gradient) with the category hue on the tile + border.

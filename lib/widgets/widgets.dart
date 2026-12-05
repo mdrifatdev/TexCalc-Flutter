@@ -436,9 +436,17 @@ class StickyResultStrip extends StatelessWidget {
         ],
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16),
+      // spaceBetween keeps the value pinned to the right edge even
+      // when both sides shrink. Each side is a loose Flexible capped
+      // at half the strip, and the value scales down (FittedBox)
+      // instead of overflowing — at 2.0x on a 320dp phone the value
+      // alone ("146.47 g/m²") is ~319dp wide, wider than the whole
+      // strip, so the old Expanded-label + fixed value Row overflowed
+      // by 43px. The 8dp gap is the minimum between label and value.
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(
+          Flexible(
             child: Text(
               label,
               maxLines: 1,
@@ -450,46 +458,65 @@ class StickyResultStrip extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          // The number fades when the result changes, so a live update
-          // reads as an update rather than a jump.
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            transitionBuilder: (child, animation) =>
-                FadeTransition(opacity: animation, child: child),
-            child: Row(
-              key: ValueKey(value),
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.primary,
-                    height: 1.1,
-                  ),
-                ),
-                if (unit.isNotEmpty) ...[
-                  const SizedBox(width: 4),
-                  Text(
-                    unit,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                transitionBuilder: (child, animation) =>
+                    FadeTransition(opacity: animation, child: child),
+                // The number fades when the result changes, so a live
+                // update reads as an update rather than a jump.
+                child: Row(
+                  key: ValueKey(value),
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      value,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.primary,
+                        height: 1.1,
+                      ),
                     ),
-                  ),
-                ],
-              ],
+                    if (unit.isNotEmpty) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        unit,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Horizontal gutter for a full-width ListView so its content caps at
+/// ~640dp and centres on tablets, while phones keep the 16dp gutter:
+/// (viewport − 640) / 2 once the viewport exceeds 672dp, else 16.
+/// Use it in the ListView's padding — NOT a Center+ConstrainedBox
+/// around the ListView's children, which would collapse the list to a
+/// single child that Flutter disposes wholesale at max scroll (the
+/// list goes blank at the bottom). Keeping the children direct also
+/// keeps the ListView's lazy building.
+double responsiveHPad(BuildContext context) {
+  final w = MediaQuery.sizeOf(context).width;
+  return w > 672 ? (w - 640) / 2 : 16;
 }
 
 /// "Related calculators" section for the bottom of a calculator page:

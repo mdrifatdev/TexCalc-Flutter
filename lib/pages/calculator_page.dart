@@ -24,6 +24,17 @@ String _inputsKey(Map<String, String> raw) {
   return keys.map((k) => '$k=${raw[k]}').join('&');
 }
 
+/// True when the soft keyboard is open on a SHORT viewport (landscape
+/// phones, ~360dp tall): the pinned bar (~78dp) plus the sticky strip
+/// (52dp) together exceed the keyboard-shrunk body (~104dp), so the
+/// body Column overflows and the list gets no room at all. In that
+/// case the strip hides and the pinned bar compacts. Portrait keeps
+/// the v1.0.21 behaviour — the strip stays visible with the keyboard
+/// open, because there is room for it.
+bool _compactKeyboardChrome(BuildContext context) =>
+    MediaQuery.viewInsetsOf(context).bottom > 0 &&
+    MediaQuery.sizeOf(context).height < 500;
+
 /// Generic calculator page: renders any [CalcDef] — inputs, formula,
 /// Calculate button, result card (with copy) and history saving.
 /// Special ids route to [CountConverterPage], [AqlPage] and [UnitConverterPage].
@@ -481,7 +492,11 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
           // v1.0.21: the strip shows only once the result card has
           // scrolled out of view — at scroll position 0 it would
           // duplicate the result card that now sits at the top.
-          if (def.showStickyStrip && _stripVisible)
+          // Landscape + keyboard: the strip hides (see
+          // _compactKeyboardChrome) — there is no room for it.
+          if (def.showStickyStrip &&
+              _stripVisible &&
+              !_compactKeyboardChrome(context))
             StickyResultStrip(
               label: mainResult?.label(isBn) ?? tr('result', isBn),
               value: mainResult?.value ?? '—',
@@ -492,7 +507,10 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
               controller: _scrollController,
               // 32dp of air at the scroll end so the last card sits
               // fully above the pinned bar (round 5).
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              // Wide screens: the content caps at ~640dp and centres
+              // (responsiveHPad) instead of stretching full-width.
+              padding: EdgeInsets.fromLTRB(
+                  responsiveHPad(context), 12, responsiveHPad(context), 32),
               children: [
                 // (1) Results FIRST — the result card is the first
                 // thing on the page (v1.0.21 reorder). While no result
@@ -604,9 +622,13 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
           // a SMALL secondary (tonal) button now — the silent
           // debounced auto-save already saves valid results to
           // history, so the manual button no longer needs to dominate
-          // the bar. Reset keeps its outlined style.
+          // the bar. Reset keeps its outlined style. Landscape +
+          // keyboard: the bar compacts (6dp padding) so the input list
+          // keeps some room (see _compactKeyboardChrome).
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: _compactKeyboardChrome(context)
+                ? const EdgeInsets.fromLTRB(16, 6, 16, 6)
+                : const EdgeInsets.fromLTRB(16, 12, 16, 16),
             decoration: BoxDecoration(
               color: scheme.surface,
               border: Border(top: BorderSide(color: scheme.outlineVariant)),
@@ -621,6 +643,17 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                       child: FilledButton.tonalIcon(
                         onPressed: () => _calculate(def, isBn),
                         icon: const Icon(Icons.history, size: 18),
+                        // Narrower horizontal padding than the theme's
+                        // 24dp: at 2.0x the Bangla label is ~640dp wide
+                        // intrinsically and the button's inner Row
+                        // overflowed by 2–2.5px on 320/360dp phones
+                        // even with the FittedBox — the 24dp slack
+                        // absorbs that rounding without changing the
+                        // button's look at 1.0x.
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 16),
+                        ),
                         label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(tr('saveToHistory', isBn))),
@@ -958,7 +991,10 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        // Wide screens: the content caps at ~640dp and centres
+        // (responsiveHPad) instead of stretching full-width.
+        padding: EdgeInsets.fromLTRB(
+            responsiveHPad(context), 12, responsiveHPad(context), 24),
         children: [
           // (1) The four fields ARE the result here (bidirectional):
           // the calculated values live in the tinted fields, so the
@@ -1027,6 +1063,14 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
                       );
                     },
                     icon: const Icon(Icons.history, size: 18),
+                    // Narrower horizontal padding than the theme's 24dp:
+                    // at 2.0x the Bangla label is ~640dp wide and the
+                    // button's inner Row overflowed by 2px on 320dp
+                    // phones even with the FittedBox.
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 16),
+                    ),
                     label: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(tr('saveToHistory', isBn))),
@@ -1361,7 +1405,10 @@ class _AqlPageState extends ConsumerState<AqlPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        // Wide screens: the content caps at ~640dp and centres
+        // (responsiveHPad) instead of stretching full-width.
+        padding: EdgeInsets.fromLTRB(
+            responsiveHPad(context), 12, responsiveHPad(context), 24),
         children: [
           // (1) Results FIRST.
           if (_result != null) ...[
@@ -1496,6 +1543,14 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                   child: FilledButton.tonalIcon(
                       onPressed: () => _calculate(isBn),
                       icon: const Icon(Icons.history, size: 18),
+                      // Narrower horizontal padding than the theme's
+                      // 24dp: at 2.0x the Bangla label is ~640dp wide
+                      // and the button's inner Row overflowed by 2px on
+                      // 320dp phones even with the FittedBox.
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 16),
+                      ),
                       label: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(tr('saveToHistory', isBn)))),
@@ -1707,7 +1762,10 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
           Expanded(
             child: ListView(
               // 32dp of air at the scroll end, like the generic page.
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              // Wide screens: the content caps at ~640dp and centres
+              // (responsiveHPad) instead of stretching full-width.
+              padding: EdgeInsets.fromLTRB(
+                  responsiveHPad(context), 12, responsiveHPad(context), 32),
               children: [
               // (1) Results FIRST.
               if (out != null) ...[
@@ -1843,8 +1901,13 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
           // calculator screen (same height, style, position) — the
           // old Reset sat alone and tiny inside the list. No history
           // on the unit converter, so the bar holds Reset only.
+          // Landscape + keyboard: the bar compacts (6dp padding) so
+          // the input list keeps some room (see
+          // _compactKeyboardChrome).
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: _compactKeyboardChrome(context)
+                ? const EdgeInsets.fromLTRB(16, 6, 16, 6)
+                : const EdgeInsets.fromLTRB(16, 12, 16, 16),
             decoration: BoxDecoration(
               color: scheme.surface,
               border: Border(top: BorderSide(color: scheme.outlineVariant)),

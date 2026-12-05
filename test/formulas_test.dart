@@ -194,6 +194,58 @@ void main() {
     test('4-point per 100 m2', () {
       expect(TtqcFormulas.fabric4pointPer100m(28, 200, 60), closeTo(10.05, 0.01));
     });
+    test('defect rate, DHU and weighted DHU', () {
+      // 15 defects in 1000 garments = 1.5%
+      expect(TtqcFormulas.defectRate(15, 1000), closeTo(1.5, 0.001));
+      expect(TtqcFormulas.dhu(15, 1000), closeTo(1.5, 0.001));
+      // 2 critical (x3) + 8 major (x1.5) + 20 minor (x1) per 1000
+      // garments = (6 + 12 + 20) / 1000 x 100 = 3.8% weighted DHU
+      expect(TtqcFormulas.weightedDhu(2, 8, 20, 1000), closeTo(3.8, 0.01));
+      expect(TtqcFormulas.passRate(985, 1000), closeTo(98.5, 0.001));
+    });
+    test('quality metrics: DPMO, FPY, CpK and audit score', () {
+      // 25 defects in 10000 opportunities = 2500 DPMO
+      final dpmo = TtqcFormulas.dpmo(25, 10000);
+      expect(dpmo, 2500);
+      expect(TtqcFormulas.firstPassYield(dpmo), closeTo(99.75, 0.01));
+      // CpK = (USL - mean) / (3 x sigma) = 4 / 3 = 1.33
+      expect(TtqcFormulas.cpk(4), closeTo(1.333, 0.01));
+      // 3 NCs out of 50 checkpoints = 94%
+      expect(TtqcFormulas.auditScore(3, 50), 94);
+    });
+  });
+
+  group('Spinning quality: draft, blend, waste', () {
+    test('draft, blend ratio, waste and yarn realisation', () {
+      // delivery 8 / feed 1 = 8x draft
+      expect(SpinningFormulas.draft(1, 8), 8);
+      expect(SpinningFormulas.blendRatioPct(60, 100), 60);
+      // 100 kg input, 92 kg output = 8% waste, 92% realisation
+      expect(SpinningFormulas.wastePct(100, 92), 8);
+      expect(SpinningFormulas.yarnRealisationPct(92, 100), 92);
+    });
+  });
+
+  group('Dyeing recipe', () {
+    test('recipe scaling and soda ash', () {
+      // 500 g at a 100 kg batch, scaled to a 250 kg lot: 500 x 250/100
+      expect(DyeingFormulas.recipeScaling(500, 100, 250), 1250);
+      // 2% OWF soda ash on 100 kg fabric = 2000 g
+      expect(DyeingFormulas.sodaAshG(2, 100), 2000);
+    });
+  });
+
+  group('Unit conversions', () {
+    test('length, weight and temperature', () {
+      expect(UnitConverters.metersToYards(100), closeTo(109.361, 0.001));
+      expect(UnitConverters.yardsToMeters(100), closeTo(91.44, 0.001));
+      expect(UnitConverters.cmToInch(2.54), closeTo(1, 0.001));
+      expect(UnitConverters.inchToCm(1), closeTo(2.54, 0.001));
+      expect(UnitConverters.kgToLb(1), closeTo(2.20462, 0.00001));
+      expect(UnitConverters.lbToKg(1), closeTo(0.4536, 0.0001));
+      expect(UnitConverters.celsiusToFahrenheit(100), 212);
+      expect(UnitConverters.fahrenheitToCelsius(212), closeTo(100, 0.001));
+    });
   });
 
   group('Registry', () {

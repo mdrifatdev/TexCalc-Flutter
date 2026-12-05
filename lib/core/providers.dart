@@ -56,6 +56,30 @@ final isBnProvider = Provider<bool>((ref) => ref.watch(localeProvider).languageC
 // ─── SharedPreferences handle ───────────────────────────────────────────────
 final sharedPrefsProvider = Provider<SharedPreferences>((_) => throw UnimplementedError('prefs not loaded'));
 
+// ─── Decimal places (result formatting, 2 / 3 / 4) ────────────────────────
+/// How many decimal places results show. Default 2 (19.68); the user can
+/// pick 3 (19.683) or 4 in the calculator page's ⋮ menu. Persisted as
+/// 'texcalc-decimals'. The formatting itself lives in calculators.dart
+/// (setResultDecimals / formatDecimal) because the registry's `r()`
+/// helper formats values without a BuildContext.
+class DecimalsNotifier extends Notifier<int> {
+  @override
+  int build() => 2;
+
+  Future<void> load(SharedPreferences prefs) async {
+    final v = prefs.getInt('texcalc-decimals');
+    if (v != null && v >= 2 && v <= 4) state = v;
+  }
+
+  Future<void> set(int decimals, SharedPreferences prefs) async {
+    state = decimals.clamp(2, 4);
+    await prefs.setInt('texcalc-decimals', state);
+  }
+}
+
+final decimalsProvider =
+    NotifierProvider<DecimalsNotifier, int>(DecimalsNotifier.new);
+
 // ─── Favourites ─────────────────────────────────────────────────────────────
 class FavoritesNotifier extends Notifier<Set<String>> {
   @override

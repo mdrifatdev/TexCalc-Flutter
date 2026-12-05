@@ -53,6 +53,11 @@ class CalcDef {
     this.choices = const [],
     required this.compute,
     this.special = '',
+    this.formulaNotesBn = const [],
+    this.formulaNotesEn = const [],
+    this.formulaNoteBn = '',
+    this.formulaNoteEn = '',
+    this.hasMainResult = true,
   });
   final String id;
   final String category; // spinning | weaving | knitting | dyeing | garments | ttqc | converter | finishing | printing | spinning-prep | weaving-prep | ie
@@ -65,18 +70,65 @@ class CalcDef {
   final ComputeFn compute;
   /// 'count' | 'aql' | 'unit' for the special interactive pages, '' otherwise.
   final String special;
+  /// Plain-language explanation of the formula, shown under the formula
+  /// lines in the collapsible FormulaBox. [formulaNotesBn]/[formulaNotesEn]
+  /// are per-line (same order as the ' • '-split formula lines; an empty
+  /// entry means no note for that line); [formulaNoteBn]/[formulaNoteEn]
+  /// is one general paragraph shown under all the lines. Either may be
+  /// empty — the card still shows one formula per line.
+  final List<String> formulaNotesBn;
+  final List<String> formulaNotesEn;
+  final String formulaNoteBn;
+  final String formulaNoteEn;
+  /// Does this calculator have ONE headline result? The sticky result
+  /// strip (calculator page) shows the first result only for these.
+  /// False for peer-result calculators (twist TPI/TF, RKM/CSP, A/B
+  /// comparisons, multi-metric dashboards) where no single result is
+  /// the headline — those show no strip, only the detailed result card.
+  final bool hasMainResult;
   String title(bool isBn) => isBn ? titleBn : titleEn;
   String formula(bool isBn) => isBn ? formulaBn : formulaEn;
+  List<String> formulaNotes(bool isBn) =>
+      isBn ? formulaNotesBn : formulaNotesEn;
+  String formulaNote(bool isBn) => isBn ? formulaNoteBn : formulaNoteEn;
+  List<String> formulaLines(bool isBn) => splitFormulaLines(formula(isBn));
 }
 
-String _f(double v, [int d = 2]) {
+/// Splits a registry formula string ('A  •  B  •  C') into one line per
+/// formula so the FormulaBox never breaks a formula mid-line.
+List<String> splitFormulaLines(String formula) => formula
+    .split('•')
+    .map((s) => s.trim())
+    .where((s) => s.isNotEmpty)
+    .toList();
+
+/// The user's decimal-places setting (2 / 3 / 4, default 2) — set by the
+/// calculator pages from [decimalsProvider] before computing, because
+/// the registry's `r()` helper formats values without a BuildContext.
+/// An explicit `d` argument to `r()` always wins over this setting
+/// (integer counts and 3-decimal diameters keep their own precision).
+int _resultDecimals = 2;
+void setResultDecimals(int d) {
+  _resultDecimals = d.clamp(2, 4);
+}
+
+int get resultDecimals => _resultDecimals;
+
+/// Formats a number with the user's decimal setting, trimming trailing
+/// zeros: 19.680 → 19.68, 19.683 stays 19.683, 146.475 → 146.48.
+String formatDecimal(double v, [int? d]) {
   if (v.isNaN || v.isInfinite) return '—';
-  final s = v.toStringAsFixed(d);
-  // trim trailing zeros: 12.50 -> 12.5, 12.00 -> 12
-  return s.contains('.') ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '') : s;
+  final s = v.toStringAsFixed(d ?? _resultDecimals);
+  return s.contains('.')
+      ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '')
+      : s;
 }
 
-CalcResult r(String bn, String en, double v, [String unit = '', int d = 2]) =>
+String _f(double v, [int? d]) => formatDecimal(v, d);
+
+/// The default `d` is null, so the user's decimal setting (2 / 3 / 4)
+/// applies; an explicit `d` (integer counts pass 0) always wins.
+CalcResult r(String bn, String en, double v, [String unit = '', int? d]) =>
     CalcResult(labelBn: bn, labelEn: en, value: _f(v, d), unit: unit);
 CalcResult rt(String bn, String en, String v) =>
     CalcResult(labelBn: bn, labelEn: en, value: v, isText: true);
@@ -96,6 +148,9 @@ final List<CalcDef> allCalculators = [
     titleBn: 'টুইস্ট (TPI & TF)', titleEn: 'Twist (TPI & TF)',
     formulaBn: 'TPI = TF × √Ne  •  TF = TPI / √Ne',
     formulaEn: 'TPI = TF × √Ne  •  TF = TPI / √Ne',
+    formulaNotesBn: ['TPI: প্রতি ইঞ্চিতে পাকের সংখ্যা — যত বেশি পাক, সুতা তত শক্ত', 'TF (টুইস্ট ফ্যাক্টর): পাকের মাত্রা — সাধারণত ৪–৫'],
+    formulaNotesEn: ['TPI: twists per inch — more twist means a harder yarn', 'TF (twist factor): the twist level — usually 4–5'],
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'tf', labelBn: 'টুইস্ট ফ্যাক্টর', labelEn: 'Twist Factor', defaultValue: 4.5),
       CalcInput(key: 'ne', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
@@ -111,6 +166,9 @@ final List<CalcDef> allCalculators = [
     titleBn: 'স্ট্রেনথ (RKM & CSP)', titleEn: 'Strength (RKM & CSP)',
     formulaBn: 'RKM = Strength × Ne × 0.0064  •  CSP = Count × Strength',
     formulaEn: 'RKM = Strength × Ne × 0.0064  •  CSP = Count × Strength',
+    formulaNoteBn: 'RKM: সুতার শক্তি — এক কিলোমিটার সুতার ভাঙন-দৈর্ঘ্য; CSP: কাউন্ট × স্ট্রেনথ — লি-শক্তির মোট',
+    formulaNoteEn: 'RKM: yarn strength as breaking length in km; CSP: count × strength — the lea strength total',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'strength', labelBn: 'স্ট্রেনথ (lbs)', labelEn: 'Strength (lbs)', defaultValue: 120),
       CalcInput(key: 'count', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
@@ -125,6 +183,8 @@ final List<CalcDef> allCalculators = [
     titleBn: 'রিং ফ্রেম প্রডাকশন', titleEn: 'Ring Frame Production',
     formulaBn: 'Kg/shift = (RPM × 60 × Hrs × Eff% × Tex) / (TPI × 39.37 × 10⁶)  •  TPI = TF × √Ne',
     formulaEn: 'Kg/shift = (RPM × 60 × Hrs × Eff% × Tex) / (TPI × 39.37 × 10⁶)  •  TPI = TF × √Ne',
+    formulaNoteBn: 'এক শিফটে একটি স্পিন্ডল কত কেজি সুতা দেবে — গতি, টুইস্ট, কাউন্ট ও এফিশিয়েন্সি থেকে',
+    formulaNoteEn: 'Kilograms one spindle produces in a shift — from speed, twist, count and efficiency',
     inputs: const [
       CalcInput(key: 'speed', labelBn: 'স্পিন্ডল গতি (RPM)', labelEn: 'Spindle Speed (RPM)', defaultValue: 18000),
       CalcInput(key: 'tf', labelBn: 'টুইস্ট ফ্যাক্টর', labelEn: 'Twist Factor', defaultValue: 4.5),
@@ -149,6 +209,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ড্রাফট, ব্লেন্ড ও ওয়েস্ট', titleEn: 'Draft, Blend & Waste',
     formulaBn: 'Draft = Delivery / Feed  •  Waste% = (Input − Output) / Input × 100',
     formulaEn: 'Draft = Delivery / Feed  •  Waste% = (Input − Output) / Input × 100',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'feed', labelBn: 'ফিড কাউন্ট', labelEn: 'Feed Count', defaultValue: 1),
       CalcInput(key: 'delivery', labelBn: 'ডেলিভারি কাউন্ট', labelEn: 'Delivery Count', defaultValue: 8),
@@ -171,6 +232,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'রোভিং হাংক ও ববিন', titleEn: 'Roving Hank & Bobbin',
     formulaBn: 'Roving Hank = (Length × 453.6) / (840 × Weight)  •  Bobbin Wt (g) = Length / (840 × Ne) × 453.6',
     formulaEn: 'Roving Hank = (Length × 453.6) / (840 × Weight)  •  Bobbin Wt (g) = Length / (840 × Ne) × 453.6',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'weight', labelBn: 'রোভিং ওজন (গ্রাম)', labelEn: 'Roving Weight (g)', defaultValue: 500),
       CalcInput(key: 'length', labelBn: 'রোভিং দৈর্ঘ্য (গজ)', labelEn: 'Roving Length (yards)', defaultValue: 1000),
@@ -188,6 +250,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'সুতার ডায়ামিটার', titleEn: 'Yarn Diameter',
     formulaBn: 'Dia (mm) = 0.907 / √Ne  •  Ne = (0.907 / Dia)²',
     formulaEn: 'Dia (mm) = 0.907 / √Ne  •  Ne = (0.907 / Dia)²',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'ne', labelBn: 'কাউন্ট (Ne)', labelEn: 'Count (Ne)', defaultValue: 30),
       CalcInput(key: 'dia', labelBn: 'ডায়ামিটার (mm)', labelEn: 'Diameter (mm)', defaultValue: 0.166),
@@ -225,6 +288,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'সুতার কস্টিং', titleEn: 'Yarn Costing',
     formulaBn: 'Yarn Cost/kg = Cotton Price / (1 − Waste%) + Conversion + Overhead',
     formulaEn: 'Yarn Cost/kg = Cotton Price / (1 − Waste%) + Conversion + Overhead',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'cotton', labelBn: 'কটন দাম (প্রতি কেজি)', labelEn: 'Cotton Price (per kg)', defaultValue: 200),
       CalcInput(key: 'waste', labelBn: 'ওয়েস্ট (%)', labelEn: 'Waste (%)', defaultValue: 8),
@@ -243,6 +307,9 @@ final List<CalcDef> allCalculators = [
     titleBn: 'স্যাম্পল কাউন্ট', titleEn: 'Yarn Sample Count',
     formulaBn: 'Tex = ওজন (g) × 1000 / দৈর্ঘ্য (m)  •  Ne = 590.5 / Tex  •  Denier = 9 × Tex  •  Nm = 1000 / Tex',
     formulaEn: 'Tex = Weight (g) × 1000 / Length (m)  •  Ne = 590.5 / Tex  •  Denier = 9 × Tex  •  Nm = 1000 / Tex',
+    formulaNotesBn: ['Tex: ১০০০ মিটার সুতার ওজন (গ্রামে)', 'Ne (ইংরেজি কাউন্ট): ১ পাউন্ডে ৮৪০ গজের হাংক কয়টি', 'Denier: ৯০০০ মিটার সুতার ওজন (গ্রামে)', 'Nm: ১ গ্রাম সুতায় কত মিটার'],
+    formulaNotesEn: ['Tex: weight in grams of 1000 m of yarn', 'Ne (English count): 840-yard hanks per pound', 'Denier: weight in grams of 9000 m of yarn', 'Nm: metres of yarn per gram'],
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'length', labelBn: 'স্যাম্পল দৈর্ঘ্য (মিটার)', labelEn: 'Sample Length (m)', defaultValue: 100),
       CalcInput(key: 'weight', labelBn: 'স্যাম্পল ওজন (গ্রাম)', labelEn: 'Sample Weight (g)', defaultValue: 2),
@@ -262,6 +329,8 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ডাবলিং কাউন্ট', titleEn: 'Yarn Doubling',
     formulaBn: 'Ne: 1/R = 1/R1 + 1/R2  •  Tex/Denier: R = R1 + R2  •  শেয়ার = Tex অনুযায়ী',
     formulaEn: 'Ne: 1/R = 1/R1 + 1/R2  •  Tex/Denier: R = R1 + R2  •  Share by Tex',
+    formulaNotesBn: ['পরোক্ষ পদ্ধতিতে (Ne, Nm) ডাবলিংয়ে কাউন্ট এভাবে মেলে', 'সরাসরি পদ্ধতিতে (Tex, Denier) কাউন্ট যোগ হয়', 'প্রতিটি সুতার ভর-অংশ তার Tex অনুযায়ী'],
+    formulaNotesEn: ['Indirect systems (Ne, Nm) combine this way when doubled', 'Direct systems (Tex, Denier) simply add up', 'Each component\'s mass share follows its Tex'],
     inputs: const [
       CalcInput(key: 'ne1', labelBn: 'প্রথম সুতার কাউন্ট (Ne)', labelEn: 'First Yarn Count (Ne)', defaultValue: 30),
       CalcInput(key: 'ne2', labelBn: 'দ্বিতীয় সুতার কাউন্ট (Ne)', labelEn: 'Second Yarn Count (Ne)', defaultValue: 30),
@@ -284,10 +353,12 @@ final List<CalcDef> allCalculators = [
     titleBn: 'জিএসএম ও কভার ফ্যাক্টর', titleEn: 'GSM & Cover Factor',
     formulaBn: 'GSM = (EPI/WarpNe + PPI/WeftNe) × 23.25 × Crimp',
     formulaEn: 'GSM = (EPI/WarpNe + PPI/WeftNe) × 23.25 × Crimp',
+    formulaNoteBn: 'GSM: প্রতি বর্গমিটার কাপড়ের ওজন (গ্রাম) — ক্রিম্প ফ্যাক্টর সুতার ঢেউয়ের জন্য',
+    formulaNoteEn: 'GSM: fabric weight in grams per square metre — the crimp factor accounts for yarn waviness',
     inputs: const [
-      CalcInput(key: 'epi', labelBn: 'EPI', labelEn: 'EPI', unit: '/inch', defaultValue: 100),
+      CalcInput(key: 'epi', labelBn: 'EPI (এন্ডস/ইঞ্চি)', labelEn: 'EPI (ends/inch)', unit: '/inch', defaultValue: 100),
       CalcInput(key: 'warpNe', labelBn: 'ওয়ার্প কাউন্ট (Ne)', labelEn: 'Warp Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
+      CalcInput(key: 'ppi', labelBn: 'PPI (পিকস/ইঞ্চি)', labelEn: 'PPI (picks/inch)', unit: '/inch', defaultValue: 80),
       CalcInput(key: 'weftNe', labelBn: 'ওয়েফট কাউন্ট (Ne)', labelEn: 'Weft Count (Ne)', defaultValue: 30),
       CalcInput(key: 'crimp', labelBn: 'ক্রিম্প ফ্যাক্টর', labelEn: 'Crimp Factor', defaultValue: 1.05),
       CalcInput(key: 'epd', labelBn: 'প্রতি ডেন্টে সুতা', labelEn: 'Ends per Dent', defaultValue: 2),
@@ -304,13 +375,14 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ওয়ার্প, ওয়েফট ও মাপ', titleEn: 'Warp, Weft & Dimensions',
     formulaBn: 'Width = Total Ends / EPI  •  Warp Wt (kg) = (EPI × W × L × 0.454) / (Ne × 840)',
     formulaEn: 'Width = Total Ends / EPI  •  Warp Wt (kg) = (EPI × W × L × 0.454) / (Ne × 840)',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'ends', labelBn: 'মোট এন্ড সংখ্যা', labelEn: 'Total Ends', defaultValue: 5000),
-      CalcInput(key: 'epi', labelBn: 'EPI', labelEn: 'EPI', unit: '/inch', defaultValue: 100),
+      CalcInput(key: 'epi', labelBn: 'EPI (এন্ডস/ইঞ্চি)', labelEn: 'EPI (ends/inch)', unit: '/inch', defaultValue: 100),
       CalcInput(key: 'width', labelBn: 'প্রস্থ (ইঞ্চি)', labelEn: 'Width (inch)', defaultValue: 60),
       CalcInput(key: 'length', labelBn: 'দৈর্ঘ্য (গজ)', labelEn: 'Length (yards)', defaultValue: 100),
       CalcInput(key: 'warpNe', labelBn: 'ওয়ার্প কাউন্ট (Ne)', labelEn: 'Warp Count (Ne)', defaultValue: 30),
-      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
+      CalcInput(key: 'ppi', labelBn: 'PPI (পিকস/ইঞ্চি)', labelEn: 'PPI (picks/inch)', unit: '/inch', defaultValue: 80),
       CalcInput(key: 'weftNe', labelBn: 'ওয়েফট কাউন্ট (Ne)', labelEn: 'Weft Count (Ne)', defaultValue: 30),
       CalcInput(key: 'yarnLen', labelBn: 'সুতার দৈর্ঘ্য (cm)', labelEn: 'Yarn Length (cm)', defaultValue: 105),
       CalcInput(key: 'fabricLen', labelBn: 'কাপড়ের দৈর্ঘ্য (cm)', labelEn: 'Fabric Length (cm)', defaultValue: 100),
@@ -329,12 +401,13 @@ final List<CalcDef> allCalculators = [
     titleBn: 'এফিশিয়েন্সি ও প্রডাকশন', titleEn: 'Efficiency & Production',
     formulaBn: 'Loom Eff% = Actual / Target × 100  •  Production (m/day) = (PPM × 60 × Hrs × Eff%) / PPI × 0.0254',
     formulaEn: 'Loom Eff% = Actual / Target × 100  •  Production (m/day) = (PPM × 60 × Hrs × Eff%) / PPI × 0.0254',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'actual', labelBn: 'প্রকৃত প্রডাকশন', labelEn: 'Actual Production', defaultValue: 90),
       CalcInput(key: 'target', labelBn: 'লক্ষ্য প্রডাকশন', labelEn: 'Target Production', defaultValue: 100),
       CalcInput(key: 'ppm', labelBn: 'PPM (পিকস/মিনিট)', labelEn: 'PPM (picks/min)', defaultValue: 200),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/দিন', labelEn: 'Hours/day', defaultValue: 24),
-      CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
+      CalcInput(key: 'ppi', labelBn: 'PPI (পিকস/ইঞ্চি)', labelEn: 'PPI (picks/inch)', unit: '/inch', defaultValue: 80),
       CalcInput(key: 'rpm', labelBn: 'লুম RPM', labelEn: 'Loom RPM', defaultValue: 220),
     ],
     compute: (v, _) => [
@@ -352,6 +425,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'রিড ও EPI', titleEn: 'Reed & EPI',
     formulaBn: 'EPI = Reed × Ends/Dent  •  Reed Width = Cloth Width × (1 + Crimp%)',
     formulaEn: 'EPI = Reed × Ends/Dent  •  Reed Width = Cloth Width × (1 + Crimp%)',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'reed', labelBn: 'রিড কাউন্ট', labelEn: 'Reed Count', defaultValue: 50),
       CalcInput(key: 'epd', labelBn: 'প্রতি ডেন্টে সুতা', labelEn: 'Ends per Dent', defaultValue: 2),
@@ -369,6 +443,8 @@ final List<CalcDef> allCalculators = [
     titleBn: 'রোল লেংথ ও ওজন', titleEn: 'Roll Length & Weight',
     formulaBn: 'Length (m) = Weight (kg) × 1000 / (GSM × Width)  •  oz/yd² = GSM / 33.906',
     formulaEn: 'Length (m) = Weight (kg) × 1000 / (GSM × Width)  •  oz/yd² = GSM / 33.906',
+    formulaNoteBn: 'রোলের ওজন ও GSM জানলে তার দৈর্ঘ্য বের হয়; oz/yd² হলো GSM-এর ইম্পেরিয়াল রূপ',
+    formulaNoteEn: 'Roll weight and GSM give its length; oz/yd² is the imperial form of GSM',
     inputs: const [
       CalcInput(key: 'weight', labelBn: 'রোল ওজন (কেজি)', labelEn: 'Roll Weight (kg)', defaultValue: 100),
       CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
@@ -388,6 +464,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'জ্যাকার্ড ডিজাইন সাইজ', titleEn: 'Jacquard Design Size',
     formulaBn: 'মোট এন্ড = Ends/cm × প্রস্থ  •  রিপিট প্রস্থ = Ends/Repeat ÷ Ends/cm  •  ব্যবহার% = মোট এন্ড / হুক × 100',
     formulaEn: 'Total Ends = Ends/cm × Width  •  Repeat Width = Ends/Repeat ÷ Ends/cm  •  Utilisation% = Total Ends / Hooks × 100',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'hooks', labelBn: 'হুক সংখ্যা', labelEn: 'Hooks Available', defaultValue: 6144),
       CalcInput(key: 'epc', labelBn: 'Ends/cm', labelEn: 'Ends per cm', defaultValue: 40),
@@ -418,6 +495,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'জ্যাকার্ড হারনেস ফ্যাক্টর', titleEn: 'Jacquard Harness Factors',
     formulaBn: 'লুমে রিপিট প্রস্থ = হুক / হারনেস সেট  •  ফিনিশড প্রস্থ = লুম প্রস্থ × (1 − সংকোচন%)  •  রিপিট = প্রস্থ / রিপিট প্রস্থ',
     formulaEn: 'Repeat Width in Loom = Hooks in Tie / Harness Sett  •  Finished Width = Loom Width × (1 − Contraction%)  •  Repeats = Width / Repeat Width',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'hooks', labelBn: 'টাই-তে হুক সংখ্যা', labelEn: 'Hooks in Tie', defaultValue: 400),
       CalcInput(key: 'sett', labelBn: 'হারনেস সেট (কর্ড/cm)', labelEn: 'Harness Sett (cords/cm)', defaultValue: 40),
@@ -444,6 +522,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ফ্যাব্রিক স্পেসিফিকেশন তুলনা', titleEn: 'Fabric Specification Comparison',
     formulaBn: 'Cover Factor = EPI/√WarpNe + PPI/√WeftNe  •  পার্থক্য% = (B − A) / A × 100',
     formulaEn: 'Cover Factor = EPI/√WarpNe + PPI/√WeftNe  •  Difference% = (B − A) / A × 100',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'gsmA', labelBn: 'A — GSM', labelEn: 'A — GSM', unit: 'g/m²', defaultValue: 180),
       CalcInput(key: 'epiA', labelBn: 'A — EPI', labelEn: 'A — EPI', unit: '/inch', defaultValue: 100),
@@ -478,6 +557,8 @@ final List<CalcDef> allCalculators = [
     titleBn: 'জিএসএম ও লুপ ডেনসিটি', titleEn: 'GSM & Loop Density',
     formulaBn: 'GSM = (WPI × CPI × SL(mm) × Tex × 1550) / 10⁶  •  WPI/CPI প্রতি ইঞ্চিতে',
     formulaEn: 'GSM = (WPI × CPI × SL(mm) × Tex × 1550) / 10⁶  •  WPI/CPI per inch',
+    formulaNoteBn: 'GSM: লুপের ঘনত্ব, স্টিচ লেংথ ও সুতার Tex থেকে কাপড়ের ওজন',
+    formulaNoteEn: 'GSM: fabric weight from loop density, stitch length and yarn Tex',
     inputs: const [
       CalcInput(key: 'wpi', labelBn: 'WPI (প্রতি ইঞ্চি)', labelEn: 'WPI (per inch)', defaultValue: 22),
       CalcInput(key: 'cpi', labelBn: 'CPI (প্রতি ইঞ্চি)', labelEn: 'CPI (per inch)', defaultValue: 28),
@@ -523,6 +604,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'সিঙ্গেল জার্সি প্রডাকশন', titleEn: 'Single Jersey Production',
     formulaBn: 'Needles = Dia × Gauge × π  •  Kg/shift = (Needles × SL × RPM × Eff% × Feeders × Hrs × 60) / (1693517 × Ne)',
     formulaEn: 'Needles = Dia × Gauge × π  •  Kg/shift = (Needles × SL × RPM × Eff% × Feeders × Hrs × 60) / (1693517 × Ne)',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'dia', labelBn: 'ডায়া (ইঞ্চি)', labelEn: 'Diameter (inch)', defaultValue: 30),
       CalcInput(key: 'gauge', labelBn: 'গেজ', labelEn: 'Gauge', defaultValue: 24),
@@ -597,6 +679,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'স্টিচ লেংথ (কোর্স লেংথ থেকে)', titleEn: 'Stitch Length from Course Length',
     formulaBn: 'SL (mm) = Course Length (m) × 1000 / Needles',
     formulaEn: 'SL (mm) = Course Length (m) × 1000 / Needles',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'course', labelBn: 'কোর্স লেংথ (মিটার)', labelEn: 'Course Length (m)', defaultValue: 6.33),
       CalcInput(key: 'needles', labelBn: 'নিডল সংখ্যা', labelEn: 'Needles', defaultValue: 2262),
@@ -616,6 +699,8 @@ final List<CalcDef> allCalculators = [
     titleBn: 'লিকার রেশিও ও লবণ', titleEn: 'Liquor Ratio & Salt',
     formulaBn: 'LR = Water (L) / Fabric (kg)  •  Water = Fabric × LR  •  Salt (g) = Water (L) × 40–120 (শেড অনুযায়ী)',
     formulaEn: 'LR = Water (L) / Fabric (kg)  •  Water = Fabric × LR  •  Salt (g) = Water (L) × 40–120 (by shade)',
+    formulaNoteBn: 'লিকার রেশিও: প্রতি কেজি কাপড়ে কত লিটার পানি; লবণ শেড অনুযায়ী প্রতি লিটারে ৪০–১২০ গ্রাম',
+    formulaNoteEn: 'Liquor ratio: litres of water per kg of fabric; salt is 40–120 g per litre by shade',
     inputs: const [
       CalcInput(key: 'water', labelBn: 'পানি (লিটার)', labelEn: 'Water (litres)', defaultValue: 1000),
       CalcInput(key: 'fabric', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
@@ -633,6 +718,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'কেমিক্যাল ডোজিং', titleEn: 'Chemical Dosing',
     formulaBn: 'Dosing (g/L) = Chemical (g) / Water (L)  •  Dose (g) = OWF% × Fabric (kg) × 10',
     formulaEn: 'Dosing (g/L) = Chemical (g) / Water (L)  •  Dose (g) = OWF% × Fabric (kg) × 10',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'chem', labelBn: 'কেমিক্যাল (গ্রাম)', labelEn: 'Chemical (g)', defaultValue: 500),
       CalcInput(key: 'water', labelBn: 'পানি (লিটার)', labelEn: 'Water (litres)', defaultValue: 1000),
@@ -674,6 +760,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ডাই বাথ ভলিউম ও ডাইলিউশন', titleEn: 'Dye Bath Volume & Dilution',
     formulaBn: 'Volume (L) = π × (D/2)² × L × 1000  •  V2 = V1 × C1 / C2',
     formulaEn: 'Volume (L) = π × (D/2)² × L × 1000  •  V2 = V1 × C1 / C2',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'length', labelBn: 'বাথ দৈর্ঘ্য (মিটার)', labelEn: 'Bath Length (m)', defaultValue: 2),
       CalcInput(key: 'dia', labelBn: 'বাথ ডায়ামিটার (মিটার)', labelEn: 'Bath Diameter (m)', defaultValue: 1),
@@ -693,6 +780,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'OWF% ও ফিক্সেশন', titleEn: 'OWF% & Fixation',
     formulaBn: 'OWF% = Dye (g) / (Fabric (kg) × 1000) × 100  •  Fixation% = (Dyed − Washed out) / Dyed × 100',
     formulaEn: 'OWF% = Dye (g) / (Fabric (kg) × 1000) × 100  •  Fixation% = (Dyed − Washed out) / Dyed × 100',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'dye', labelBn: 'ডাই ওজন (গ্রাম)', labelEn: 'Dye Weight (g)', defaultValue: 2000),
       CalcInput(key: 'fabric', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
@@ -710,6 +798,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ডাই ও কেমিক্যাল কস্ট', titleEn: 'Dye & Chemical Cost',
     formulaBn: 'Dye (kg) = Fabric × OWF% / 100  •  Chem (kg) = Dose (g/L) × LR × Fabric / 1000',
     formulaEn: 'Dye (kg) = Fabric × OWF% / 100  •  Chem (kg) = Dose (g/L) × LR × Fabric / 1000',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'fabric', labelBn: 'কাপড় (কেজি)', labelEn: 'Fabric (kg)', defaultValue: 100),
       CalcInput(key: 'owf', labelBn: 'ডাই OWF (%)', labelEn: 'Dye OWF (%)', defaultValue: 2),
@@ -740,6 +829,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'লাইন ও অপারেটর এফিশিয়েন্সি', titleEn: 'Line & Operator Efficiency',
     formulaBn: 'Line Eff% = (Output × SMV) / (Workers × Minutes) × 100',
     formulaEn: 'Line Eff% = (Output × SMV) / (Workers × Minutes) × 100',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'smv', labelBn: 'SMV (মিনিট)', labelEn: 'SMV (minutes)', defaultValue: 12),
       CalcInput(key: 'workers', labelBn: 'শ্রমিক সংখ্যা', labelEn: 'Workers', defaultValue: 30),
@@ -763,6 +853,8 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ফ্যাব্রিক কনসাম্পশন ও মার্কার', titleEn: 'Fabric Consumption & Marker',
     formulaBn: 'Consumption (kg) = (L+Allow) × (W+Allow) × GSM / 10,000,000',
     formulaEn: 'Consumption (kg) = (L+Allow) × (W+Allow) × GSM / 10,000,000',
+    formulaNoteBn: 'এক পিস পোশাকে কত কাপড় লাগবে (অ্যালাউন্সসহ); মার্কার এফিশিয়েন্সি: প্যাটার্ন কতটা জায়গা ব্যবহার করেছে',
+    formulaNoteEn: 'Fabric needed for one piece (with allowances); marker efficiency is how much of the marker the pattern uses',
     inputs: const [
       CalcInput(key: 'length', labelBn: 'দৈর্ঘ্য (cm)', labelEn: 'Length (cm)', defaultValue: 70),
       CalcInput(key: 'width', labelBn: 'প্রস্থ (cm)', labelEn: 'Width (cm)', defaultValue: 55),
@@ -784,6 +876,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'টার্গেট, কস্ট ও WIP', titleEn: 'Targets, Cost & WIP',
     formulaBn: 'Daily Target = (Workers × Hrs × 60 × Eff%) / SMV  •  CMT = Cutting + Sewing + Finishing',
     formulaEn: 'Daily Target = (Workers × Hrs × 60 × Eff%) / SMV  •  CMT = Cutting + Sewing + Finishing',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'workers', labelBn: 'শ্রমিক সংখ্যা', labelEn: 'Workers', defaultValue: 30),
       CalcInput(key: 'hours', labelBn: 'ঘণ্টা/দিন', labelEn: 'Hours/day', defaultValue: 8),
@@ -808,6 +901,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'কস্টিং ও CM', titleEn: 'Costing & CM',
     formulaBn: 'CM = SAM × Rate  •  Cost = (Fabric + Labour + Overhead) × (1 + Profit%)  •  Profit% = (Sale − Cost) / Sale × 100',
     formulaEn: 'CM = SAM × Rate  •  Cost = (Fabric + Labour + Overhead) × (1 + Profit%)  •  Profit% = (Sale − Cost) / Sale × 100',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'sam', labelBn: 'SAM (মিনিট)', labelEn: 'SAM (minutes)', defaultValue: 12),
       CalcInput(key: 'rate', labelBn: 'মিনিট রেট', labelEn: 'Cost per Minute', defaultValue: 0.5),
@@ -835,6 +929,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'লাইন ক্যাপাসিটি ও WIP', titleEn: 'Line Capacity & WIP',
     formulaBn: 'Capacity = (Eff% × Workers × Hrs × 60) / SMV  •  WIP = Input − Output  •  Attendance% = Present / Total × 100',
     formulaEn: 'Capacity = (Eff% × Workers × Hrs × 60) / SMV  •  WIP = Input − Output  •  Attendance% = Present / Total × 100',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি (%)', labelEn: 'Efficiency (%)', defaultValue: 70),
       CalcInput(key: 'workers', labelBn: 'শ্রমিক সংখ্যা', labelEn: 'Workers', defaultValue: 30),
@@ -858,10 +953,11 @@ final List<CalcDef> allCalculators = [
     titleBn: 'সেলাই সুতার খরচ', titleEn: 'Sewing Thread Consumption',
     formulaBn: 'Thread (m) = Seam (m) × Factor × (SPI/12) × (1 + Waste%)  •  301: 2.5, 401: 4–5.5, 504: 14, 514: 18',
     formulaEn: 'Thread (m) = Seam (m) × Factor × (SPI/12) × (1 + Waste%)  •  301: 2.5, 401: 4–5.5, 504: 14, 514: 18',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'seam', labelBn: 'সিম লেংথ (মিটার)', labelEn: 'Seam Length (m)', defaultValue: 5),
       CalcInput(key: 'factor', labelBn: 'স্টিচ ফ্যাক্টর (× সিম)', labelEn: 'Stitch Factor (× seam)', defaultValue: 2.5),
-      CalcInput(key: 'spi', labelBn: 'SPI', labelEn: 'SPI', unit: '/inch', defaultValue: 12),
+      CalcInput(key: 'spi', labelBn: 'SPI (স্টিচ/ইঞ্চি)', labelEn: 'SPI (stitches/inch)', unit: '/inch', defaultValue: 12),
       CalcInput(key: 'waste', labelBn: 'ওয়েস্ট (%)', labelEn: 'Wastage (%)', defaultValue: 15),
       CalcInput(key: 'qty', labelBn: 'অর্ডার পরিমাণ (পিস)', labelEn: 'Order Quantity (pcs)', defaultValue: 1000),
       CalcInput(key: 'tex', labelBn: 'সুতার Tex', labelEn: 'Thread Tex', defaultValue: 30),
@@ -887,6 +983,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ফ্যাব্রিক কস্টিং', titleEn: 'Fabric Costing',
     formulaBn: 'Cost/kg = (Yarn + Process + Dyeing + Finishing) × (1 + OH%) × (1 + Profit%)  •  Cost/m = Cost/kg × GSM × Width / 1000',
     formulaEn: 'Cost/kg = (Yarn + Process + Dyeing + Finishing) × (1 + OH%) × (1 + Profit%)  •  Cost/m = Cost/kg × GSM × Width / 1000',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'yarnCost', labelBn: 'সুতার কস্ট (প্রতি কেজি)', labelEn: 'Yarn Cost (per kg)', defaultValue: 250),
       CalcInput(key: 'process', labelBn: 'নিটিং/উইভিং কস্ট (প্রতি কেজি)', labelEn: 'Knitting/Weaving Cost (per kg)', defaultValue: 40),
@@ -925,6 +1022,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ডিফেক্ট মেট্রিক্স', titleEn: 'Defect Metrics',
     formulaBn: 'Defect% = Defective / Total × 100  •  DHU = Defects / Inspected × 100',
     formulaEn: 'Defect% = Defective / Total × 100  •  DHU = Defects / Inspected × 100',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'defective', labelBn: 'ডিফেক্টিভ পিস', labelEn: 'Defective Pieces', defaultValue: 15),
       CalcInput(key: 'total', labelBn: 'মোট পিস', labelEn: 'Total Pieces', defaultValue: 1000),
@@ -946,6 +1044,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'কোয়ালিটি মেট্রিক্স', titleEn: 'Quality Metrics',
     formulaBn: 'DPMO = (Defects / Sample) × 1,000,000  •  FPY = (1 − DPMO/10⁶) × 100',
     formulaEn: 'DPMO = (Defects / Sample) × 1,000,000  •  FPY = (1 − DPMO/10⁶) × 100',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'defects', labelBn: 'ডিফেক্ট সংখ্যা', labelEn: 'Defects', defaultValue: 25),
       CalcInput(key: 'sample', labelBn: 'স্যাম্পল সংখ্যা', labelEn: 'Sample Size', defaultValue: 10000),
@@ -968,6 +1067,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ফ্যাব্রিক টেস্ট', titleEn: 'Fabric Tests',
     formulaBn: '4-Point = (Penalty Points / Total Yards) × 100  •  /100 m² = Points × 100 / (Yards × 0.9144 × Width × 0.0254)  •  ≤20 = A, ≤40 = B, নাহলে C',
     formulaEn: '4-Point = (Penalty Points / Total Yards) × 100  •  /100 m² = Points × 100 / (Yards × 0.9144 × Width × 0.0254)  •  ≤20 = A, ≤40 = B, else C',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'points', labelBn: 'পেনাল্টি পয়েন্ট', labelEn: 'Penalty Points', defaultValue: 28),
       CalcInput(key: 'yards', labelBn: 'মোট গজ', labelEn: 'Total Yards', defaultValue: 200),
@@ -995,6 +1095,8 @@ final List<CalcDef> allCalculators = [
     titleBn: 'স্যাম্পল GSM', titleEn: 'Fabric Sample GSM',
     formulaBn: 'GSM = ওজন (g) × 10,000 / এরিয়া (cm²)  •  100 cm² কাটারে GSM = ওজন × 100 (ISO 3801 / ASTM D3776)',
     formulaEn: 'GSM = Weight (g) × 10,000 / Area (cm²)  •  100 cm² cutter: GSM = Weight × 100 (ISO 3801 / ASTM D3776)',
+    formulaNoteBn: '১০০ cm² কাটারে GSM = ওজন × ১০০ — ISO 3801 / ASTM D3776 অনুযায়ী',
+    formulaNoteEn: 'With the 100 cm² cutter GSM = weight × 100 — per ISO 3801 / ASTM D3776',
     inputs: const [
       CalcInput(key: 'weight', labelBn: 'স্যাম্পল ওজন (গ্রাম)', labelEn: 'Sample Weight (g)', defaultValue: 1.8),
       CalcInput(key: 'area', labelBn: 'স্যাম্পল এরিয়া (cm²)', labelEn: 'Sample Area (cm²)', defaultValue: 100),
@@ -1024,6 +1126,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'শ্রিংকেজ (%)', titleEn: 'Shrinkage %',
     formulaBn: 'শ্রিংকেজ% = (আগের মাপ − পরের মাপ) / আগের মাপ × 100  •  এরিয়া% = (1 − পরের এরিয়া / আগের এরিয়া) × 100',
     formulaEn: 'Shrinkage% = (Before − After) / Before × 100  •  Area% = (1 − After Area / Before Area) × 100',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'lenBefore', labelBn: 'আগের দৈর্ঘ্য (cm)', labelEn: 'Length Before (cm)', defaultValue: 100),
       CalcInput(key: 'lenAfter', labelBn: 'পরের দৈর্ঘ্য (cm)', labelEn: 'Length After (cm)', defaultValue: 97),
@@ -1111,6 +1214,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'পেস্ট কনসাম্পশন', titleEn: 'Paste Consumption',
     formulaBn: 'Printed Area = Area × Coverage%  •  Paste (kg) = Area (m²) × Paste (g/m²) / 1000',
     formulaEn: 'Printed Area = Area × Coverage%  •  Paste (kg) = Area (m²) × Paste (g/m²) / 1000',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'area', labelBn: 'মোট এরিয়া (m²)', labelEn: 'Total Area (m²)', defaultValue: 1000),
       CalcInput(key: 'coverage', labelBn: 'প্রিন্ট কভারেজ (%)', labelEn: 'Print Coverage (%)', defaultValue: 60),
@@ -1195,6 +1299,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'কার্ডিং প্রডাকশন', titleEn: 'Carding Production',
     formulaBn: 'kg/hr = Speed (m/min) × 60 × Sliver (g/m) / 1000 × Eff%  •  g/m = grains/yd × 0.0709',
     formulaEn: 'kg/hr = Speed (m/min) × 60 × Sliver (g/m) / 1000 × Eff%  •  g/m = grains/yd × 0.0709',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'speed', labelBn: 'ডেলিভারি স্পিড (মিটার/মিনিট)', labelEn: 'Delivery Speed (m/min)', defaultValue: 150),
       CalcInput(key: 'sliver', labelBn: 'স্লাইভার ওজন (grains/yd)', labelEn: 'Sliver Weight (grains/yd)', defaultValue: 70),
@@ -1238,6 +1343,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'কম্বার নয়েল ও প্রডাকশন', titleEn: 'Comber Noil & Production',
     formulaBn: 'Fed (kg/hr) = Nips/min × Feed (mm) × Lap (g/m) × 60 / 10⁶  •  Net = Fed × (1 − Noil%) × Eff%',
     formulaEn: 'Fed (kg/hr) = Nips/min × Feed (mm) × Lap (g/m) × 60 / 10⁶  •  Net = Fed × (1 − Noil%) × Eff%',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'nips', labelBn: 'নিপস/মিনিট', labelEn: 'Nips/min', defaultValue: 300),
       CalcInput(key: 'feed', labelBn: 'ফিড/নিপ (mm)', labelEn: 'Feed per Nip (mm)', defaultValue: 6),
@@ -1309,6 +1415,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ওয়াইন্ডিং প্রডাকশন', titleEn: 'Winding Production',
     formulaBn: 'Speed (m/min) = π × Drum Dia (m) × RPM  •  kg/hr = Speed × 60 × Tex / 10⁶ × Eff%',
     formulaEn: 'Speed (m/min) = π × Drum Dia (m) × RPM  •  kg/hr = Speed × 60 × Tex / 10⁶ × Eff%',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'drumDia', labelBn: 'ড্রাম ডায়ামিটার (মিটার)', labelEn: 'Drum Diameter (m)', defaultValue: 0.09),
       CalcInput(key: 'rpm', labelBn: 'ড্রাম RPM', labelEn: 'Drum RPM', defaultValue: 1500),
@@ -1335,6 +1442,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'SMV ও SAM', titleEn: 'SMV & SAM',
     formulaBn: 'Normal Time = Observed × Rating%  •  SMV = Normal Time × (1 + Allowances%)',
     formulaEn: 'Normal Time = Observed × Rating%  •  SMV = Normal Time × (1 + Allowances%)',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'observed', labelBn: 'অবজার্ভড টাইম (মিনিট)', labelEn: 'Observed Time (min)', defaultValue: 10),
       CalcInput(key: 'rating', labelBn: 'পারফরম্যান্স রেটিং (%)', labelEn: 'Performance Rating (%)', defaultValue: 110),
@@ -1355,6 +1463,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'লাইন ব্যালেন্সিং', titleEn: 'Line Balancing',
     formulaBn: 'Takt (min) = Available Min / Target  •  Operators = SMV × Target / Available Min',
     formulaEn: 'Takt (min) = Available Min / Target  •  Operators = SMV × Target / Available Min',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'target', labelBn: 'ডেইলি টার্গেট (পিস)', labelEn: 'Daily Target (pcs)', defaultValue: 1000),
       CalcInput(key: 'availMin', labelBn: 'কাজের মিনিট/দিন', labelEn: 'Available Minutes/day', defaultValue: 480),
@@ -1399,6 +1508,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'OEE (%)', titleEn: 'OEE (%)',
     formulaBn: 'Availability% = (Planned − Downtime) / Planned × 100  •  OEE = Avail × Perf × Quality / 10,000',
     formulaEn: 'Availability% = (Planned − Downtime) / Planned × 100  •  OEE = Avail × Perf × Quality / 10,000',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'planned', labelBn: 'পরিকল্পিত সময় (মিনিট)', labelEn: 'Planned Time (min)', defaultValue: 480),
       CalcInput(key: 'downtime', labelBn: 'ডাউনটাইম (মিনিট)', labelEn: 'Downtime (min)', defaultValue: 48),
@@ -1424,6 +1534,7 @@ final List<CalcDef> allCalculators = [
     titleBn: 'ফুয়েল ও এমিশন', titleEn: 'Fuel & Emissions',
     formulaBn: 'মোট ফুয়েল = ব্যবহার/ঘণ্টা × ঘণ্টা  •  CO₂ (kg) = ফুয়েল × ফ্যাক্টর  •  ডিজেল 2.68 kg/L, প্রাকৃতিক গ্যাস 2.04 kg/m³ (DEFRA 2024)',
     formulaEn: 'Total Fuel = Use/hr × Hours  •  CO₂ (kg) = Fuel × Factor  •  Diesel 2.68 kg/L, natural gas 2.04 kg/m³ (DEFRA 2024)',
+    hasMainResult: false,
     inputs: const [
       CalcInput(key: 'use', labelBn: 'ফুয়েল ব্যবহার/ঘণ্টা (L বা m³)', labelEn: 'Fuel Use per Hour (L or m³)', defaultValue: 10),
       CalcInput(key: 'hours', labelBn: 'চলার সময় (ঘণ্টা)', labelEn: 'Operating Hours', defaultValue: 8),
@@ -1560,6 +1671,38 @@ const List<String> _curatedPopularIds = [
   'gm-consumption', // Fabric Consumption & Marker
   'co-unit', // Unit Converter
 ];
+
+/// Hand-picked cross-category links for the "Related calculators"
+/// section (the user named these: Yarn Count ↔ Unit Converter ↔ GSM).
+/// Same-category calculators fill the rest, up to [max].
+const Map<String, List<String>> relatedCrossLinks = {
+  'sp-count': ['co-unit', 'wv-gsm'],
+  'wv-gsm': ['sp-count', 'co-unit'],
+  'co-unit': ['sp-count', 'wv-gsm'],
+  'sp-sample-count': ['sp-count', 'tt-sample-gsm'],
+  'tt-sample-gsm': ['sp-sample-count', 'wv-gsm'],
+};
+
+List<CalcDef> relatedCalculators(String calcId, {int max = 4}) {
+  final def = findCalculator(calcId);
+  if (def == null) return [];
+  final out = <CalcDef>[];
+  final seen = <String>{calcId};
+  void addId(String id) {
+    if (out.length >= max || !seen.add(id)) return;
+    final calc = findCalculator(id);
+    if (calc != null) out.add(calc);
+  }
+
+  for (final id in relatedCrossLinks[calcId] ?? const []) {
+    addId(id);
+  }
+  for (final c in calculatorsForCategory(def.category)) {
+    addId(c.id);
+    if (out.length >= max) break;
+  }
+  return out;
+}
 
 List<CalcDef> popularCalculators(List<String> historyCalcIds) {
   final seen = <String>{};

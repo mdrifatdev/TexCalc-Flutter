@@ -32,8 +32,9 @@ void main() {
       // Defaults: strength 120 lbs, count 30 Ne → RKM 23.04, CSP 3600.
       expect(find.text('23.04'), findsOneWidget);
       expect(find.text('3600'), findsOneWidget);
-      // The Calculate button is still there, untouched.
-      expect(find.text('হিসাব করুন'), findsOneWidget);
+      // The save button is still there — now blue and labelled as
+      // saving to history (results are live, so that is its job).
+      expect(find.text('ইতিহাসে সংরক্ষণ করুন'), findsOneWidget);
     });
 
     testWidgets('typing a new input updates results live', (tester) async {

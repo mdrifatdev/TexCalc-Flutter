@@ -1,6 +1,7 @@
-// Widget tests for the floating white nav dock: four tabs (Home / Search /
-// Favorites / History), a white pill-shaped floating bar in both themes,
-// and a live-search Search tab that reuses the shared search.
+// Widget tests for the floating white nav dock: four tabs (Home /
+// Favorites / History / Search — reordered in round 4 so Search is last),
+// a white pill-shaped floating bar in both themes, and a live-search
+// Search tab that reuses the shared search.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,19 +36,51 @@ void main() {
         bar.destinations
             .map((d) => (d as NavigationDestination).label)
             .toList(),
-        ['হোম', 'খুঁজুন', 'প্রিয়', 'ইতিহাস'],
+        // Round 4 order: Home, Favorites, History, Search.
+        ['হোম', 'প্রিয়', 'ইতিহাস', 'খুঁজুন'],
       );
+    });
+
+    testWidgets('each tab tap shows its tab; Search autofocus works at index 3',
+        (tester) async {
+      await pumpHome(tester, Brightness.dark);
+      // Favorites (index 1): friendly empty state.
+      await tester.tap(find.text('প্রিয়'));
+      await tester.pumpAndSettle();
+      expect(find.text('এখনো কোনো প্রিয় নেই — ক্যালকুলেটরের পাশের তারকা চাপুন'),
+          findsOneWidget);
+      // History (index 2): friendly empty state.
+      await tester.tap(find.text('ইতিহাস'));
+      await tester.pumpAndSettle();
+      expect(find.text('এখনো কোনো হিসাব করা হয়নি'), findsOneWidget);
+      // Search (index 3): guidance + the field autofocuses (the
+      // autofocus keys off the tab index, so the reorder must move it).
+      await tester.tap(find.text('খুঁজুন'));
+      await tester.pumpAndSettle();
+      expect(find.text('ক্যালকুলেটরের নাম লিখে খুঁজুন'), findsOneWidget);
+      expect(find.byKey(const ValueKey('searchTabField')), findsOneWidget);
+      final field = tester
+          .widget<TextField>(find.byKey(const ValueKey('searchTabField')));
+      expect(field.focusNode?.hasFocus, isTrue,
+          reason: 'Search must autofocus at its new index 3');
+      // Back to Home (index 0): the dashboard greeting returns.
+      await tester.tap(find.text('হোম'));
+      await tester.pumpAndSettle();
+      expect(find.text('স্বাগতম'), findsOneWidget);
     });
 
     testWidgets('nav bar is a white pill in both themes', (tester) async {
       for (final brightness in [Brightness.dark, Brightness.light]) {
         await pumpHome(tester, brightness);
         // The dock container: white fill, fully rounded (pill), shadow.
+        // Round 4: slightly translucent white (0.85) so the blur behind
+        // it shows through as frosted glass.
         final dock = find.byWidgetPredicate(
           (w) =>
               w is Container &&
               w.decoration is BoxDecoration &&
-              (w.decoration as BoxDecoration).color == Colors.white &&
+              (w.decoration as BoxDecoration).color ==
+                  Colors.white.withValues(alpha: 0.85) &&
               (w.decoration as BoxDecoration).borderRadius ==
                   BorderRadius.circular(999),
         );

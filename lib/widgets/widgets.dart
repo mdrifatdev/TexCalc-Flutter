@@ -138,22 +138,74 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// The glyph itself is a DARKER shade of the category hue (round 3: the
-/// 14% tint backgrounds looked dull grey-purple/grey-green, so the glyph
-/// is darkened by 0.10 lightness and enlarged to read clearly). Count
-/// labels keep the plain categoryColor (WCAG AA verified vs the card
-/// surface); glyph contrast vs the blended tint is verified in
-/// theme_test.dart (≥3:1, non-text requirement).
+/// Favourite star button — ONE shared widget for all three star sites
+/// (Home Popular tiles, calculator AppBar, category rows), so the state
+/// can never drift between screens. Round 4: the state must read at a
+/// glance — unfavourited is an OUTLINE star only, favourited is a FILLED
+/// star in cobalt (the palette's blue; no yellow). Round 3 made BOTH
+/// states solid filled stars (favourited cobalt, unfavourited filled
+/// mid-tone), so every calculator looked favourited on a fresh install —
+/// a design bug, not a data bug: the favourites provider starts empty
+/// and the wiring was correct. The outline is NOT faint (round 2's
+/// complaint): it uses onSurfaceVariant at full opacity, 26dp, on a
+/// 48×48 tap target — the shape (outline vs filled) plus the cobalt
+/// colour carry the state.
+class FavoriteStarButton extends StatelessWidget {
+  const FavoriteStarButton({
+    super.key,
+    required this.isFavorite,
+    required this.isBn,
+    required this.onPressed,
+  });
+  final bool isFavorite;
+  final bool isBn;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: isBn ? 'প্রিয়' : 'Favourite',
+      style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
+      icon: Icon(
+        isFavorite ? Icons.star : Icons.star_border,
+        size: 26,
+        // Full-opacity outline: dark grey on light, light grey on dark.
+        // Never an alpha-faded colour — the outline must stay visible.
+        color: isFavorite ? scheme.primary : scheme.onSurfaceVariant,
+      ),
+      onPressed: onPressed,
+    );
+  }
+}
+
+/// The glyph is a BRIGHTNESS-AWARE shade of the category hue (round 4):
+/// in light mode it is darkened by 0.10 lightness (a dark glyph on a
+/// pale tint); in dark mode it is LIGHTENED by 0.10 (a light glyph on a
+/// deeper tint). Round 3 darkened it in both themes — that worked at
+/// 14% tint, but raising the tint to 22% pulls the dark-mode tint toward
+/// the accent and collapses the glyph contrast below 3:1 (IE dark fell
+/// to 2.73:1). Lightening the dark-mode glyph instead keeps every
+/// category ≥5.6:1 (weakest: weaving light, 5.84:1). Count labels keep
+/// the plain categoryColor (WCAG AA verified vs the card surface); glyph
+/// contrast vs the blended tint is verified in theme_test.dart (≥3:1,
+/// non-text requirement).
 Color categoryGlyphColor(String id, bool isDark) {
   final hsl = HSLColor.fromColor(categoryColor(id, isDark));
+  final delta = isDark ? 0.10 : -0.10;
   return hsl
-      .withLightness((hsl.lightness - 0.10).clamp(0.0, 1.0))
+      .withLightness((hsl.lightness + delta).clamp(0.0, 1.0))
       .toColor();
 }
 
 /// Solid-tint icon tile for categories and calculator rows.
-/// Editorial Ink system: flat tint (glyph colour at 14% alpha over the
+/// Editorial Ink system: flat tint (glyph colour at 22% alpha over the
 /// surface) with the category hue as the glyph — no gradient (mockup B).
+/// Round 4: the tint was 14% and the tiles read grey-grey; 22% gives
+/// each category a clearly distinct own colour while the glyph contrast
+/// stays ≥5.6:1 (see categoryGlyphColor — the dark-mode glyph is now
+/// lightened, not darkened, so the stronger tint does not eat it).
 class CategoryIconTile extends StatelessWidget {
   const CategoryIconTile({super.key, required this.categoryId, this.size = 48});
   final String categoryId;
@@ -167,7 +219,7 @@ class CategoryIconTile extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.14),
+        color: accent.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
       // Glyph is 0.65 of the tile (was 0.55 — too small and faint) in the
@@ -178,16 +230,43 @@ class CategoryIconTile extends StatelessWidget {
   }
 }
 
-class FormulaBox extends StatelessWidget {
-  const FormulaBox({super.key, required this.text});
-  final String text;
+/// Collapsible formula card: default COLLAPSED (saves space — the user
+/// asked for it), with a header ("সূত্র" + line count + chevron) that
+/// expands on tap. Every formula is on its OWN line (the old single
+/// line joined with • broke mid-formula, e.g. "Denier = 5315 / Ne" cut
+/// across two lines), each with an optional plain-language explanation
+/// underneath it, plus an optional general [note] paragraph. The
+/// formulas themselves are presentation-only — values never change here.
+class FormulaBox extends StatefulWidget {
+  const FormulaBox({
+    super.key,
+    required this.lines,
+    this.notes = const [],
+    this.note,
+    required this.isBn,
+  });
+  final List<String> lines;
+
+  /// Per-line explanations, same order as [lines]; an empty/missing
+  /// entry renders no note under that line.
+  final List<String> notes;
+
+  /// One general explanation shown under all the lines, if provided.
+  final String? note;
+  final bool isBn;
+
+  @override
+  State<FormulaBox> createState() => _FormulaBoxState();
+}
+
+class _FormulaBoxState extends State<FormulaBox> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -200,27 +279,312 @@ class FormulaBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: scheme.primary.withValues(alpha: 0.30)),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 4,
-            height: 20,
-            margin: const EdgeInsets.only(right: 12, top: 2),
-            decoration: BoxDecoration(
-              color: scheme.primary,
-              borderRadius: BorderRadius.circular(2),
+          // Header: always visible, taps to expand/collapse.
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 20,
+                    margin: const EdgeInsets.only(right: 12),
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Text(
+                    widget.isBn ? 'সূত্র' : 'Formula',
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
+                  if (widget.lines.length > 1) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${widget.lines.length}',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: scheme.primary),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  Icon(
+                    _expanded
+                        ? Icons.expand_less
+                        : Icons.expand_more,
+                    color: scheme.primary,
+                  ),
+                ],
+              ),
             ),
           ),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < widget.lines.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 10),
+                    Text(
+                      widget.lines[i],
+                      style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 13.5,
+                          height: 1.5),
+                    ),
+                    if (i < widget.notes.length &&
+                        widget.notes[i].trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.notes[i],
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.45,
+                            color: Theme.of(context).hintColor),
+                      ),
+                    ],
+                  ],
+                  if (widget.note != null &&
+                      widget.note!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.note!,
+                      style: TextStyle(
+                          fontSize: 13,
+                          height: 1.5,
+                          color: Theme.of(context).hintColor),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sticky result strip: a small (52px) bar pinned directly under the
+/// AppBar on single-main-result calculator pages. LEFT the main result
+/// label, RIGHT the value with its unit in small type (so it never
+/// wraps). It is NEVER hidden — before any result exists it shows "—"
+/// so the layout never jumps. Light-blue tint + a thin bottom border
+/// (and a soft shadow) keep it separate from scrolled content; the
+/// number fades (AnimatedSwitcher) when the result changes. It sits
+/// above the scrollable inputs in the page Column, so the keyboard
+/// opening never covers it. Multi-result calculators (count conversion)
+/// get no strip — only the detailed result card.
+class StickyResultStrip extends StatelessWidget {
+  const StickyResultStrip({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.unit,
+  });
+  final String label;
+  final String value;
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      height: 52,
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer.withValues(alpha: 0.45),
+        border:
+            Border(bottom: BorderSide(color: scheme.outlineVariant)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
           Expanded(
             child: Text(
-              text,
-              style: const TextStyle(
-                  fontFamily: 'monospace', fontSize: 13.5, height: 1.5),
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          // The number fades when the result changes, so a live update
+          // reads as an update rather than a jump.
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (child, animation) =>
+                FadeTransition(opacity: animation, child: child),
+            child: Row(
+              key: ValueKey(value),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                    height: 1.1,
+                  ),
+                ),
+                if (unit.isNotEmpty) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    unit,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "Related calculators" section for the bottom of a calculator page:
+/// the hand-picked cross-links first, then same-category calculators,
+/// max 4, never the current one. Tapping one navigates via [onTap].
+class RelatedCalculators extends StatelessWidget {
+  const RelatedCalculators({
+    super.key,
+    required this.currentId,
+    required this.isBn,
+    required this.onTap,
+  });
+  final String currentId;
+  final bool isBn;
+  final void Function(String calcId) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final related = relatedCalculators(currentId);
+    if (related.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+                width: 4,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  borderRadius: BorderRadius.circular(2),
+                )),
+            const SizedBox(width: 8),
+            Text(tr('relatedCalculators', isBn),
+                style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        for (final calc in related) ...[
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => onTap(calc.id),
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                child: Row(
+                  children: [
+                    CategoryIconTile(categoryId: calc.category, size: 40),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        calc.title(isBn),
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right,
+                        size: 20, color: scheme.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Decimal-places menu for a calculator page AppBar (⋮): 2 / 3 / 4
+/// places, with a check on the current value. The page applies the
+/// choice via [decimalsProvider] and recomputes its results.
+class DecimalsMenu extends StatelessWidget {
+  const DecimalsMenu({
+    super.key,
+    required this.isBn,
+    required this.decimals,
+    required this.onSelected,
+  });
+  final bool isBn;
+  final int decimals;
+  final void Function(int decimals) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<int>(
+      tooltip: tr('decimals', isBn),
+      icon: const Icon(Icons.more_vert),
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        PopupMenuItem<int>(
+          enabled: false,
+          child: Text(
+            tr('decimals', isBn),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        for (final d in const [2, 3, 4])
+          CheckedPopupMenuItem<int>(
+            value: d,
+            checked: decimals == d,
+            child: Text('$d ${tr('decimalPlaces', isBn)}'),
+          ),
+      ],
     );
   }
 }
@@ -365,19 +729,35 @@ class ResultCard extends StatelessWidget {
 }
 
 class NumField extends StatelessWidget {
-  const NumField(
-      {super.key,
-      required this.label,
-      required this.controller,
-      this.unit = '',
-      this.onChanged});
+  const NumField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.unit = '',
+    this.onChanged,
+    this.isComputed = false,
+    this.onCopy,
+    this.isBn = false,
+  });
   final String label;
   final TextEditingController controller;
   final String unit;
   final void Function(String)? onChanged;
 
+  /// True for fields whose value was CALCULATED from another field
+  /// (converter pages): a light-blue tint marks them apart from the
+  /// fields the user types into (see the "গণনা করা" legend on those
+  /// pages). Typed inputs keep the normal surface fill.
+  final bool isComputed;
+
+  /// When provided, a copy icon appears in the field so the value can
+  /// be copied straight from the field itself.
+  final VoidCallback? onCopy;
+  final bool isBn;
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     // Rebuilt on text change so the clear (X) affordance appears only
     // once the field has text.
     return ValueListenableBuilder<TextEditingValue>(
@@ -392,23 +772,45 @@ class NumField extends StatelessWidget {
           FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]'))
         ],
         decoration: InputDecoration(
+          // Labels were 14px and faint — now 15px semibold in the
+          // on-surface colour, with the full name + unit in the label
+          // text itself (e.g. "Ne (English count)").
           labelText: label,
-          labelStyle: const TextStyle(fontSize: 14),
+          labelStyle: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurface,
+          ),
+          fillColor: isComputed
+              ? scheme.primary.withValues(alpha: 0.10)
+              : null,
           suffixText: unit.isEmpty ? null : unit,
           suffixStyle: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.primary,
+            color: scheme.primary,
           ),
-          suffixIcon: value.text.isEmpty
+          suffixIcon: onCopy == null && value.text.isEmpty
               ? null
-              : IconButton(
-                  tooltip: 'Clear',
-                  icon: const Icon(Icons.clear, size: 20),
-                  onPressed: () {
-                    controller.clear();
-                    onChanged?.call('');
-                  },
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onCopy != null)
+                      IconButton(
+                        tooltip: isBn ? 'কপি' : 'Copy',
+                        icon: const Icon(Icons.copy, size: 18),
+                        onPressed: onCopy,
+                      ),
+                    if (value.text.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Clear',
+                        icon: const Icon(Icons.clear, size: 20),
+                        onPressed: () {
+                          controller.clear();
+                          onChanged?.call('');
+                        },
+                      ),
+                  ],
                 ),
         ),
       ),

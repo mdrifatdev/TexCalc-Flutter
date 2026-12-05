@@ -278,12 +278,12 @@ void main() {
       Future<void> expectReportLink(String calcId) async {
         await pumpCalc(tester, calcId);
         await tester.dragUntilVisible(
-          find.text('ভুল রিপোর্ট করুন'),
+          find.text('ফর্মুলা ভুল? জানান'),
           find.byType(ListView),
           const Offset(0, -400),
         );
         await tester.pumpAndSettle();
-        expect(find.text('ভুল রিপোর্ট করুন'), findsOneWidget);
+        expect(find.text('ফর্মুলা ভুল? জানান'), findsOneWidget);
       }
 
       await expectReportLink('sp-strength');
@@ -348,9 +348,9 @@ void main() {
     testWidgets('favourite star gives snackbar feedback without crashing',
         (tester) async {
       await pumpCalc(tester, 'sp-strength');
-      // Both star states are solid Icons.star now (round 3): unfavourited
-      // is a filled mid-tone star, favourited is solid cobalt.
-      final star = find.byIcon(Icons.star);
+      // Round 4: unfavourited is an OUTLINE star, favourited is a
+      // filled cobalt star — the state reads at a glance.
+      final star = find.byIcon(Icons.star_border);
       expect(star, findsOneWidget);
       expect(tester.widget<Icon>(star).color,
           buildTheme(Brightness.dark).colorScheme.onSurfaceVariant);

@@ -90,10 +90,15 @@ void main() {
 
     test('darkened glyphs keep 3:1 contrast vs their tint, labels keep AA',
         () {
-      // Round 3: the glyph is categoryGlyphColor (accent darkened by
-      // 0.10 lightness) at 0.65 of the tile, on the accent at 14% alpha
-      // blended over the card surface (surfaceContainerLow). Glyphs are
-      // non-text UI (3:1 required); count labels are text (4.5:1, AA).
+      // Round 4: the glyph is categoryGlyphColor — darkened by 0.10
+      // lightness in light mode, LIGHTENED by 0.10 in dark mode — at
+      // 0.65 of the tile, on the accent at 22% alpha blended over the
+      // card surface (surfaceContainerLow). Glyphs are non-text UI (3:1
+      // required); count labels are text (4.5:1, AA). The 22% tint
+      // (was 14%) gives each category a distinct own colour; the
+      // dark-mode glyph is lightened so the stronger tint does not
+      // collapse its contrast (darkening it in both themes dropped IE
+      // dark to 2.73:1 at 22%).
       const ids = [
         'spinning',
         'weaving',
@@ -137,7 +142,7 @@ void main() {
             : const Color(0xFFF0EDE6);
         for (final id in ids) {
           final accent = categoryColor(id, isDark);
-          final tint = blend(accent, 0.14, surface);
+          final tint = blend(accent, 0.22, surface);
           final glyphRatio =
               contrast(categoryGlyphColor(id, isDark), tint);
           expect(glyphRatio, greaterThanOrEqualTo(3.0),

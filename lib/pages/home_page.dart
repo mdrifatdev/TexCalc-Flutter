@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:expressive_m3/expressive_m3.dart';
 import 'package:flutter/material.dart';
@@ -278,11 +279,35 @@ class _HomePageState extends ConsumerState<HomePage>
             index: _tabIndex,
             children: [
               _HomeTab(bottomPadding: bottomPadding),
-              _SearchTab(
-                  bottomPadding: bottomPadding, isActive: _tabIndex == 1),
               _FavoritesTab(bottomPadding: bottomPadding),
               _HistoryTab(bottomPadding: bottomPadding),
+              _SearchTab(
+                  bottomPadding: bottomPadding, isActive: _tabIndex == 3),
             ],
+          ),
+          // Real blur behind the floating dock (round 4): the round-3
+          // fade scrim alone still let scrolling content (e.g. the
+          // "বিভাগসমূহ" heading half-hidden below the nav) distract, so
+          // a BackdropFilter blurs the list in the bottom 150dp as well.
+          // The dock itself is slightly translucent white (0.85) so the
+          // frosted effect shows through it. IgnorePointer so taps pass
+          // through; the scrim below paints the fade on top of the blur.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 150,
+            child: IgnorePointer(
+              child: ClipRect(
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  child: Container(
+                    key: const ValueKey('dockBlur'),
+                    color: Colors.transparent,
+                  ),
+                ),
+              ),
+            ),
           ),
           // Bottom fade scrim behind the floating dock (round 3): content
           // scrolling under the dock fades into the scaffold background
@@ -314,12 +339,15 @@ class _HomePageState extends ConsumerState<HomePage>
           ),
         ],
       ),
-      // Floating pill nav dock: white (#FFFFFF) in BOTH themes, 16dp side
-      // and bottom margins, fully rounded, soft shadow. Dark ink icons and
-      // labels keep it readable on white; the selected item gets the
-      // cobalt pill indicator. The local NavigationBarTheme override is
-      // deliberate — the global theme's dark-mode icon/label colours
-      // (light cobalt on ink) would be unreadable on a white dock.
+      // Floating pill nav dock: white in BOTH themes, 16dp side and
+      // bottom margins, fully rounded, soft shadow. Round 4: slightly
+      // translucent white (0.85) so the BackdropFilter blur behind it
+      // shows through as frosted glass — the solid white pill hid the
+      // blur entirely. Dark ink icons and labels keep it readable on
+      // white; the selected item gets the cobalt pill indicator. The
+      // local NavigationBarTheme override is deliberate — the global
+      // theme's dark-mode icon/label colours (light cobalt on ink) would
+      // be unreadable on a white dock.
       // The GlobalKey measures the dock's real height (bar + margins +
       // safe-area inset) so the tabs can pad their content clear of it.
       bottomNavigationBar: SafeArea(
@@ -328,7 +356,7 @@ class _HomePageState extends ConsumerState<HomePage>
         child: Container(
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Colors.white.withValues(alpha: 0.85),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
                 color: Colors.black.withValues(alpha: 0.06), width: 1),
@@ -344,7 +372,7 @@ class _HomePageState extends ConsumerState<HomePage>
             borderRadius: BorderRadius.circular(999),
             child: NavigationBarTheme(
               data: NavigationBarThemeData(
-                backgroundColor: Colors.white,
+                backgroundColor: Colors.white.withValues(alpha: 0.85),
                 elevation: 0,
                 indicatorColor: const Color(0xFFDBEAFE),
                 iconTheme: WidgetStateProperty.resolveWith(
@@ -366,20 +394,20 @@ class _HomePageState extends ConsumerState<HomePage>
                         )),
               ),
               child: NavigationBar(
-                backgroundColor: Colors.white,
+                backgroundColor: Colors.white.withValues(alpha: 0.85),
                 elevation: 0,
                 selectedIndex: _tabIndex,
                 onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                // Tab order (round 4): Home, Favorites, History, Search
+                // — the user opens Favorites/History far more than Search,
+                // so Search moves to the last slot. The IndexedStack
+                // children above follow the same order, and the Search
+                // tab's autofocus keys off index 3.
                 destinations: [
                   NavigationDestination(
                     icon: const Icon(Icons.home_outlined),
                     selectedIcon: const Icon(Icons.home),
                     label: tr('home', isBn),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.search_outlined),
-                    selectedIcon: const Icon(Icons.search),
-                    label: tr('search', isBn),
                   ),
                   NavigationDestination(
                     icon: const Icon(Icons.star_border),
@@ -390,6 +418,11 @@ class _HomePageState extends ConsumerState<HomePage>
                     icon: const Icon(Icons.history_outlined),
                     selectedIcon: const Icon(Icons.history),
                     label: tr('tabHistory', isBn),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.search_outlined),
+                    selectedIcon: const Icon(Icons.search),
+                    label: tr('search', isBn),
                   ),
                 ],
               ),
@@ -426,9 +459,10 @@ Widget _menuRow({
 
 // ─── Home tab: minimal dashboard + compact category grid ────────────────────
 // Restrained header (greeting + one-line subtitle, 24dp gap above the
-// greeting, no heavy hero), a flat stat strip (one row: "৬৩ ক্যালকুলেটর"
-// in full + a small green "অফলাইনে কাজ করে" badge; the "১২ বিভাগসমূহ"
-// chip was dropped in round 3 — the categories are visible just below),
+// greeting, no heavy hero), a flat stat strip (one row: the "৬৩
+// ক্যালকুলেটর" chip at its natural width + a compact green "অফলাইন"
+// badge beside it; the "১২ বিভাগসমূহ" chip was dropped in round 3 — the
+// categories are visible just below),
 // compact search with a category filter, a Popular calculators section
 // (recently used first, curated fallback so it is never empty) with a
 // "সব দেখুন" link beside its heading that scrolls to the categories, and
@@ -534,24 +568,36 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
                     ?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: ExpressiveSpacing.md),
-              // Flat stat strip: just the "৬৩ ক্যালকুলেটর" chip, full
-              // width to itself. The "১২ বিভাগসমূহ" chip was dropped
-              // (round 3) — the categories are visible just below anyway.
-              // The offline badge is NOT in this row: measured widths
-              // (chip ≈210dp + badge ≈201dp = 418dp) cannot fit one row
-              // on a 360dp phone (328dp) without truncating the badge, so
-              // it sits below the search bar instead (the user's other
-              // offered spot).
+              // Flat stat strip, ONE row (round 4): the "৬৩ ক্যালকুলেটর"
+              // chip at its natural width plus the compact "অফলাইন"
+              // badge beside it, so the Popular section moves up. The
+              // full "অফলাইনে কাজ করে" badge (≈201dp) could never share
+              // a row with the chip (≈210dp) on a 360dp phone (418dp vs
+              // 328dp) — the badge is shortened to "অফলাইন"/"Offline"
+              // with its green check, ≈95dp, so chip + 8dp gap + badge
+              // ≈ 290dp fits. The chip hugs its content (its inner Row
+              // is mainAxisSize.min); the "১২ বিভাগসমূহ" chip stays
+              // dropped (round 3) — the categories are visible below.
               Row(
                 children: [
-                  // Flexible bounds the chip: its inner Row has a
+                  // Loose Flexible bounds the chip: its inner Row has a
                   // Flexible/FittedBox that needs bounded constraints.
-                  // The pill spans the row, content centered.
+                  // flex 2 gives the chip up to ~2/3 of the row, so its
+                  // 171.5dp label never scales down; the badge takes
+                  // flex 1 and sizes to its content.
                   Flexible(
+                    fit: FlexFit.loose,
+                    flex: 2,
                     child: _statChip(
                         Icons.calculate,
                         '${allCalculators.length} ${tr('calculators', isBn)}',
                         scheme),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    fit: FlexFit.loose,
+                    flex: 1,
+                    child: _offlineBadge(context, isBn),
                   ),
                 ],
               ),
@@ -587,15 +633,9 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
             categoryId: _filterCategory!,
             onClear: () => setState(() => _filterCategory = null),
           ),
-        // Offline badge, tight under the search bar (round 3): the
-        // full-width row (328dp at 360dp) fits its ~201dp easily, so the
-        // text never truncates. It scrolls with the list and shows while
-        // browsing and while searching.
-        const SizedBox(height: ExpressiveSpacing.sm),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: _offlineBadge(context, isBn),
-        ),
+        // The offline badge moved up into the stat strip (round 4), so
+        // nothing sits between the search field and the Popular section
+        // except this one gap — Popular moved up ~40dp.
         const SizedBox(height: ExpressiveSpacing.lg),
         if (showResults) ...[
           if (searchResults.isEmpty)
@@ -614,15 +654,28 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
         if (!showResults) ...[
           // Popular calculators: recently used first, curated fallback.
           // "সব দেখুন" sits BESIDE the heading on the right (round 3) —
-          // it used to sit below the list.
+          // it used to sit below the list. Round 4: the down arrow read
+          // as download/expand, so the chevron points RIGHT (it navigates
+          // to the categories section), and the button's right padding is
+          // 0 so the chevron's right edge lines up with the cards' right
+          // edge instead of sitting inset.
           _sectionTitle(
             context,
             tr('popular', isBn),
-            trailing: TextButton.icon(
-              style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+            trailing: TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(64, 48),
+                padding: const EdgeInsets.only(left: 12),
+              ),
               onPressed: _scrollToCategories,
-              icon: const Icon(Icons.arrow_downward, size: 18),
-              label: Text(tr('seeAll', isBn)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(tr('seeAll', isBn)),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_right, size: 18),
+                ],
+              ),
             ),
           ),
           for (final c in popular) _calcTile(context, ref, c, isBn),
@@ -884,10 +937,12 @@ Widget _filterOption(
   );
 }
 
-/// Small "works offline" badge next to the stat chips: a green check +
-/// "অফলাইনে কাজ করে" (Bn) / "Works offline" (En) on a subtle green tint.
-/// The wording says the app WORKS offline — the old "অফলাইন" chip read
-/// as "no connection", which is why it was removed in v1.0.15.
+/// Small "offline" badge beside the stat chip: a green check +
+/// "অফলাইন" (Bn) / "Offline" (En) on a subtle green tint. Round 4
+/// shortened the label from "অফলাইনে কাজ করে" / "Works offline" so the
+/// badge fits in the same row as the "৬৩ ক্যালকুলেটর" chip (≈95dp
+/// instead of ≈201dp); the full wording still lives on the intro page
+/// (offlineWorks) and in the one-time offline snackbar (offlineMsg).
 Widget _offlineBadge(BuildContext context, bool isBn) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final green =
@@ -908,7 +963,7 @@ Widget _offlineBadge(BuildContext context, bool isBn) {
         // of overflowing the row.
         Flexible(
           child: Text(
-            tr('offlineWorks', isBn),
+            tr('offlineShort', isBn),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -926,6 +981,9 @@ Widget _offlineBadge(BuildContext context, bool isBn) {
 /// scales down only when the Bangla label is wider than the chip (narrow
 /// phones, wide fallback fonts). No ellipsis anywhere. The caller wraps it
 /// in a Flexible so the inner Flexible/FittedBox gets bounded constraints.
+/// The inner Row is mainAxisSize.min (round 4) so the pill hugs its
+/// content instead of spanning the row — it shares the row with the
+/// offline badge now.
 Widget _statChip(IconData icon, String label, ColorScheme scheme) =>
     Container(
       padding: const EdgeInsets.symmetric(
@@ -935,6 +993,7 @@ Widget _statChip(IconData icon, String label, ColorScheme scheme) =>
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, size: 16, color: scheme.primary),
@@ -1211,7 +1270,6 @@ Widget _sectionTitle(BuildContext context, String title,
 
 Widget _calcTile(BuildContext context, WidgetRef ref, CalcDef c, bool isBn) {
   final isFav = ref.watch(favoritesProvider).contains(c.id);
-  final scheme = Theme.of(context).colorScheme;
   return PressableScale(
     child: Card(
       elevation: 0,
@@ -1229,17 +1287,11 @@ Widget _calcTile(BuildContext context, WidgetRef ref, CalcDef c, bool isBn) {
         ),
         subtitle:
             Text(categories.firstWhere((k) => k.id == c.category).title(isBn)),
-        // Star: at least a 48×48 tap target, 26dp icon. BOTH states are
-        // SOLID filled stars (round 3 — the thin outline read as faint):
-        // favourited is solid cobalt, unfavourited is a filled mid-tone
-        // (onSurfaceVariant), so the two states are clearly different.
-        trailing: IconButton(
-          tooltip: isBn ? 'প্রিয়' : 'Favourite',
-          style: IconButton.styleFrom(
-              minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
-          icon: Icon(Icons.star,
-              size: 26,
-              color: isFav ? scheme.primary : scheme.onSurfaceVariant),
+        // Favourite star (round 4): the shared FavoriteStarButton —
+        // outline when unfavourited, filled cobalt when favourited.
+        trailing: FavoriteStarButton(
+          isFavorite: isFav,
+          isBn: isBn,
           onPressed: () {
             ref
                 .read(favoritesProvider.notifier)

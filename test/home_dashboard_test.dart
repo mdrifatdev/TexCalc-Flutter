@@ -1,15 +1,18 @@
-// Widget tests for the minimal dashboard Home tab after the 2026-12-04
+// Widget tests for the minimal dashboard Home tab after the 2026-12-04/05
 // design-feedback rounds: 24dp header gap, 22px greeting, one-row stat
-// chips ("৬৩ ক্যালকুলেটর" + the small "অফলাইনে কাজ করে" badge; the "১২
-// বিভাগসমূহ" chip was dropped in round 3), a single ⋮ AppBar menu holding
-// language + dark mode + feedback (the full subtitle never truncates),
-// Popular calculators (recently used first, curated fallback) with a
-// "সব দেখুন" link BESIDE its heading, compact category grid (12dp
-// gutters, 56dp glyphs, 0.65 glyph ratio), bottom padding that clears the
-// floating dock even with a 48dp 3-button system nav inset, solid filled
-// favourite stars in both states, a bottom fade scrim behind the dock,
-// and the category filter on the search field. The floating white nav dock
-// itself is covered by nav_bar_test.dart.
+// strip ("৬৩ ক্যালকুলেটর" chip at its natural width + the compact
+// "অফলাইন" badge beside it; the "১২ বিভাগসমূহ" chip was dropped in
+// round 3), a single ⋮ AppBar menu holding language + dark mode +
+// feedback (the full subtitle never truncates), Popular calculators
+// (recently used first, curated fallback) with a "সব দেখুন ›" link
+// BESIDE its heading and aligned with the cards' right edge, compact
+// category grid (12dp gutters, 56dp glyphs, 0.65 glyph ratio, 22% tile
+// tints), bottom padding that clears the floating dock even with a 48dp
+// 3-button system nav inset, favourite stars that read at a glance
+// (outline when unfavourited, filled cobalt when favourited), a real
+// BackdropFilter blur + bottom fade scrim behind the dock, and the
+// category filter on the search field. The floating white nav dock itself
+// is covered by nav_bar_test.dart.
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -79,12 +82,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The white pill dock (same predicate as nav_bar_test.dart).
+  /// The white pill dock (same predicate as nav_bar_test.dart). Round 4:
+  /// slightly translucent white (0.85) so the blur behind it shows
+  /// through as frosted glass.
   Finder dockFinder() => find.byWidgetPredicate(
         (w) =>
             w is Container &&
             w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).color == Colors.white &&
+            (w.decoration as BoxDecoration).color ==
+                Colors.white.withValues(alpha: 0.85) &&
             (w.decoration as BoxDecoration).borderRadius ==
                 BorderRadius.circular(999),
       );
@@ -161,26 +167,26 @@ void main() {
 
     for (final brightness in [Brightness.dark, Brightness.light]) {
       testWidgets(
-          'chips: 63 chip alone in the row, badge below the search bar ($brightness)',
+          'chips: 63 chip + compact offline badge share ONE row ($brightness)',
           (tester) async {
         await pumpHome(tester, brightness: brightness);
         expect(find.text('স্বাগতম'), findsOneWidget);
         expect(find.text('আজ কী হিসাব করবেন?'), findsOneWidget);
         expect(find.text('63 ক্যালকুলেটর'), findsOneWidget);
         expect(find.text('12 বিভাগসমূহ'), findsNothing);
-        expect(find.text('অফলাইনে কাজ করে'), findsOneWidget);
-        expect(find.text('অফলাইন'), findsNothing);
-        // The badge is NOT in the chip row: it sits tight below the
-        // search bar, where the full 328dp row fits its ~201dp. One row
-        // with both was measured impossible (chip ≈210dp + badge ≈201dp
-        // = 418dp vs 328dp at 360dp) — it truncated the badge.
-        final searchBottom = tester
-            .getBottomLeft(find.byKey(const ValueKey('homeSearchField')))
-            .dy;
-        final badgeTop =
-            tester.getTopLeft(find.text('অফলাইনে কাজ করে')).dy;
-        expect(badgeTop, greaterThan(searchBottom),
-            reason: 'offline badge must sit below the search bar');
+        // Compact badge label (round 4): the full "অফলাইনে কাজ করে"
+        // (≈201dp) could never share a row with the chip (≈210dp) on a
+        // 360dp phone (418dp vs 328dp), so the badge reads "অফলাইন" now.
+        expect(find.text('অফলাইন'), findsOneWidget);
+        expect(find.text('অফলাইনে কাজ করে'), findsNothing);
+        // Same row: chip and badge share a vertical centre, and the
+        // badge sits to the RIGHT of the chip (not below the search bar).
+        final chipCenter = tester.getCenter(find.text('63 ক্যালকুলেটর'));
+        final badgeCenter = tester.getCenter(find.text('অফলাইন'));
+        expect(badgeCenter.dy, closeTo(chipCenter.dy, 2.0),
+            reason: 'chip and badge must share one row in $brightness');
+        expect(badgeCenter.dx, greaterThan(chipCenter.dx),
+            reason: 'badge sits beside the chip, not below it');
         // The chip label fits at its full 12px size: its FittedBox is
         // exactly the text's natural width (171.5dp), i.e. no scale-down.
         final box = find.ancestor(
@@ -188,26 +194,43 @@ void main() {
         expect(tester.getSize(box).width, closeTo(171.5, 0.5),
             reason: '63 ক্যালকুলেটর must fit at full size in $brightness');
         final badgePara =
-            tester.renderObject<RenderParagraph>(find.text('অফলাইনে কাজ করে'));
+            tester.renderObject<RenderParagraph>(find.text('অফলাইন'));
         expect(badgePara.didExceedMaxLines, isFalse,
             reason: 'offline badge must not truncate in $brightness');
       });
     }
 
-    testWidgets('chip row fits on a narrow 360dp phone without truncation',
+    testWidgets(
+        'chip + badge row fits on a narrow 360dp phone without truncation',
         (tester) async {
       await pumpHome(tester, size: const Size(360, 800));
       expect(find.text('63 ক্যালকুলেটর'), findsOneWidget);
       expect(find.text('12 বিভাগসমূহ'), findsNothing);
-      expect(find.text('অফলাইনে কাজ করে'), findsOneWidget);
+      expect(find.text('অফলাইন'), findsOneWidget);
+      expect(find.text('অফলাইনে কাজ করে'), findsNothing);
+      // One row at 360dp: same vertical centre, badge right of the chip.
+      final chipCenter = tester.getCenter(find.text('63 ক্যালকুলেটর'));
+      final badgeCenter = tester.getCenter(find.text('অফলাইন'));
+      expect(badgeCenter.dy, closeTo(chipCenter.dy, 2.0));
+      expect(badgeCenter.dx, greaterThan(chipCenter.dx));
       final box = find.ancestor(
           of: find.text('63 ক্যালকুলেটর'), matching: find.byType(FittedBox));
       expect(tester.getSize(box).width, closeTo(171.5, 0.5),
           reason: '63 ক্যালকুলেটর must fit at full size at 360dp');
       final badgePara =
-          tester.renderObject<RenderParagraph>(find.text('অফলাইনে কাজ করে'));
+          tester.renderObject<RenderParagraph>(find.text('অফলাইন'));
       expect(badgePara.didExceedMaxLines, isFalse,
           reason: 'offline badge must not truncate at 360dp');
+      // Popular moved up: nothing sits between the search field and the
+      // Popular heading except one gap — the badge no longer lives below
+      // the search bar.
+      final searchBottom = tester
+          .getBottomLeft(find.byKey(const ValueKey('homeSearchField')))
+          .dy;
+      final popularTop =
+          tester.getTopLeft(find.text('জনপ্রিয় ক্যালকুলেটর')).dy;
+      expect(popularTop - searchBottom, lessThan(60),
+          reason: 'Popular must sit close under the search field');
     });
 
     testWidgets('quick-access cards are gone; Popular section is present',
@@ -356,32 +379,40 @@ void main() {
     });
 
     testWidgets(
-        'popular stars are solid filled in both states, 48x48, cobalt when favourited',
+        'popular stars read at a glance: outline when unfavourited, filled cobalt when favourited',
         (tester) async {
       await pumpHome(tester);
+      // No bug: the favourites provider starts EMPTY, so on a fresh
+      // install every Popular tile shows an OUTLINE star — nothing looks
+      // favourited. Round 3 made both states solid filled stars, which
+      // is what confused the user; round 4 restores the outline.
+      final outlinesBefore = find.byIcon(Icons.star_border);
+      expect(outlinesBefore, findsWidgets);
+      expect(find.byIcon(Icons.star), findsNothing);
+      // The outline is NOT faint (round 2's complaint): full-opacity
+      // onSurfaceVariant, 26dp, on a 48×48 tap target.
+      final outlineIcon = tester.widget<Icon>(outlinesBefore.first);
+      expect(outlineIcon.size, 26);
+      expect(outlineIcon.color,
+          buildTheme(Brightness.dark).colorScheme.onSurfaceVariant);
+      expect(outlineIcon.color!.a, 1.0,
+          reason: 'unfavourited outline must be full opacity, not faded');
       final starButton = find.byTooltip('প্রিয়').first;
       final size = tester.getSize(starButton);
       expect(size.width, greaterThanOrEqualTo(48));
       expect(size.height, greaterThanOrEqualTo(48));
-      // Unfavourited: a SOLID filled star in a mid-tone (not a thin
-      // outline) — every Popular tile shows one.
-      final starsBefore = find.byIcon(Icons.star);
-      expect(starsBefore, findsWidgets);
-      expect(
-          tester.widget<Icon>(starsBefore.first).color,
-          buildTheme(Brightness.dark).colorScheme.onSurfaceVariant);
-      // (The inactive Favorites tab's EmptyState also holds a
-      // star_border icon, so no star_border assertion here.)
+      // Tap ONE star: exactly that tile turns into a filled cobalt
+      // star; the others stay outline.
       await tester.tap(starButton);
       await tester.pumpAndSettle();
-      // The tapped tile's star is now solid cobalt; the others stay the
-      // filled mid-tone.
+      expect(find.byIcon(Icons.star), findsOneWidget);
       expect(
-          tester.widget<Icon>(find.byIcon(Icons.star).first).color,
+          tester.widget<Icon>(find.byIcon(Icons.star)).color,
           buildTheme(Brightness.dark).colorScheme.primary);
+      expect(find.byIcon(Icons.star_border), findsWidgets);
     });
 
-    testWidgets('"সব দেখুন" sits beside the Popular heading and scrolls to categories',
+    testWidgets('"সব দেখুন ›" sits beside the Popular heading, right-aligned with the cards, and scrolls to categories',
         (tester) async {
       await pumpHome(tester);
       expect(find.text('সব দেখুন'), findsOneWidget);
@@ -391,6 +422,18 @@ void main() {
       final firstTileTop =
           tester.getTopLeft(find.text('কাউন্ট কনভার্সন')).dy;
       expect(seeAllTop, lessThan(firstTileTop));
+      // Right chevron (round 4): it navigates to the categories, so ›
+      // — the down arrow read as download/expand. No down arrow left.
+      expect(find.byIcon(Icons.chevron_right), findsWidgets);
+      expect(find.byIcon(Icons.arrow_downward), findsNothing);
+      // Right edge aligned with the cards' right edge: the chevron's
+      // right edge sits at the list content's right edge (390dp viewport
+      // − 16dp list padding = 374), exactly where the Popular cards end
+      // — the button's right padding is 0, so nothing insets it.
+      final chevronRight =
+          tester.getBottomRight(find.byIcon(Icons.chevron_right).first).dx;
+      expect(chevronRight, closeTo(390 - 16, 1.0),
+          reason: 'see-all chevron must align with the cards\' right edge');
       // The link sits below the fold (after the search field) — bring it
       // into view before tapping, or the tap lands on the dock.
       await tester.ensureVisible(find.text('সব দেখুন'));
@@ -422,6 +465,51 @@ void main() {
           findsWidgets);
     });
 
+    testWidgets('real blur sits behind the dock, under the fade scrim',
+        (tester) async {
+      await pumpHome(tester);
+      // Round 4: the fade scrim alone still let scrolling content
+      // distract, so a BackdropFilter blurs the bottom 150dp too.
+      final blur = find.byKey(const ValueKey('dockBlur'));
+      expect(blur, findsOneWidget);
+      expect(tester.getSize(blur).height, 150);
+      final filter = find.ancestor(
+          of: blur, matching: find.byType(BackdropFilter));
+      expect(filter, findsOneWidget);
+      final imageFilter =
+          tester.widget<BackdropFilter>(filter).filter as dynamic;
+      // sigma 10 blur (ImageFilter.blur stores it in debug output).
+      expect(imageFilter.toString(), contains('10.0'),
+          reason: 'dock blur must be sigma 10');
+      // The blur is UNDER the fade scrim in the body Stack: the scrim
+      // paints after it, so content fades as well as blurs.
+      final stack = find
+          .ancestor(of: blur, matching: find.byType(Stack))
+          .first;
+      final stackChildren = tester.widget<Stack>(stack).children;
+      final blurIndex = stackChildren.indexWhere((w) =>
+          w is Positioned &&
+          (w.child as IgnorePointer).child is ClipRect);
+      final scrimIndex = stackChildren.indexWhere((w) =>
+          w is Positioned &&
+          w.child is IgnorePointer &&
+          (w.child as IgnorePointer).child is Container);
+      expect(blurIndex, greaterThanOrEqualTo(0));
+      expect(scrimIndex, greaterThan(blurIndex),
+          reason: 'fade scrim must paint above the blur');
+      // Taps pass through the blur layer too.
+      expect(find.ancestor(of: blur, matching: find.byType(IgnorePointer)),
+          findsWidgets);
+      // The dock is slightly translucent (0.85 white) so the frosted
+      // blur shows through it — the solid white pill hid the blur.
+      final dock = dockFinder();
+      expect(dock, findsOneWidget);
+      expect(
+          (tester.widget<Container>(dock).decoration as BoxDecoration)
+              .color,
+          Colors.white.withValues(alpha: 0.85));
+    });
+
     testWidgets('popular tile title keeps 16dp from the star', (tester) async {
       await pumpHome(tester);
       // The title's Padding (right: 16) is an ancestor of the tile title.
@@ -444,6 +532,9 @@ void main() {
           of: gridGlyph.first, matching: find.byType(Icon));
       expect(tester.widget<Icon>(icon).size, closeTo(56 * 0.65, 0.01));
       // Darkened glyph shade, not the plain category hue.
+      // Round 4: in dark mode the glyph is LIGHTENED by 0.10 instead
+      // (a light glyph on the deeper 22% tint); in light mode it stays
+      // darkened by 0.10.
       expect(tester.widget<Icon>(icon).color,
           categoryGlyphColor('spinning', true));
     });

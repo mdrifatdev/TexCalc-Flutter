@@ -4,6 +4,7 @@ import 'package:expressive_m3/expressive_m3.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/aql.dart';
@@ -14,6 +15,14 @@ import '../core/localization.dart';
 import '../core/providers.dart';
 import '../core/share_text.dart';
 import '../widgets/widgets.dart';
+
+/// Stable dedupe key for an input set (sorted "key=value" pairs), so
+/// the debounced auto-save can tell whether these inputs were already
+/// saved to history.
+String _inputsKey(Map<String, String> raw) {
+  final keys = raw.keys.toList()..sort();
+  return keys.map((k) => '$k=${raw[k]}').join('&');
+}
 
 /// Generic calculator page: renders any [CalcDef] — inputs, formula,
 /// Calculate button, result card (with copy) and history saving.
@@ -43,6 +52,14 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   // debounced recompute so results appear as the user types.
   Timer? _liveTimer;
   CalcDef? _liveDef;
+  // Debounced auto-save to history: 1 s after valid results stabilise,
+  // the entry is saved once — but only if the user edited something
+  // since opening the page and the inputs differ from the last saved
+  // entry, so opening a calculator never saves by itself and typing
+  // 30 → 300 does not flood history.
+  Timer? _autoSaveTimer;
+  String? _lastSavedInputsKey;
+  bool _userEdited = false;
 
   @override
   void initState() {
@@ -62,6 +79,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   @override
   void dispose() {
     _liveTimer?.cancel();
+    _autoSaveTimer?.cancel();
     for (final c in _controllers.values) {
       c.dispose();
     }
@@ -87,6 +105,10 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   /// Debounced live recompute (~250 ms): typing feels instant, but a
   /// fast typist only triggers one calculation per pause.
   void _scheduleLive() {
+    // A controller listener firing means the user typed, cleared, reset
+    // or example-filled a field — the page is now "edited", which is
+    // what gates the debounced auto-save (defaults alone never save).
+    _userEdited = true;
     _liveTimer?.cancel();
     _liveTimer = Timer(const Duration(milliseconds: 250), _runLive);
   }
@@ -102,6 +124,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   void _runLive() {
     final def = _liveDef;
     if (def == null || !mounted) return;
+    setResultDecimals(ref.read(decimalsProvider));
     final raw = {
       for (final input in def.inputs) input.key: _controllerFor(input).text,
     };
@@ -112,6 +135,62 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       _results = error == null ? results : null;
       _errorKey = error;
     });
+    _scheduleAutoSave();
+  }
+
+  /// 1 s after valid results stabilise, save them to history once —
+  /// silently (no snackbar on every keystroke pause) and only when the
+  /// inputs differ from the last saved entry.
+  void _scheduleAutoSave() {
+    _autoSaveTimer?.cancel();
+    final def = _liveDef;
+    if (!_userEdited ||
+        def == null ||
+        _results == null ||
+        _errorKey != null) {
+      return;
+    }
+    _autoSaveTimer = Timer(const Duration(seconds: 1), () {
+      if (!mounted) return;
+      final raw = {
+        for (final input in def.inputs)
+          input.key: _controllerFor(input).text,
+      };
+      if (_inputsKey(raw) == _lastSavedInputsKey) return;
+      _saveToHistory(def, ref.read(isBnProvider), quiet: true);
+    });
+  }
+
+  /// Saves the current valid result to history. The manual blue button
+  /// and the debounced auto-save share this; the auto-save is [quiet]
+  /// (no snackbar). Records the saved inputs so the auto-save dedupes.
+  void _saveToHistory(CalcDef def, bool isBn, {bool quiet = false}) {
+    if (_results == null) return;
+    final prefs = ref.read(sharedPrefsProvider);
+    final raw = {
+      for (final input in def.inputs) input.key: _controllerFor(input).text,
+    };
+    ref.read(historyProvider.notifier).add(
+          HistoryEntry(
+            calcId: def.id,
+            title: def.title(isBn),
+            summary: _results!
+                .map((r) => '${r.label(isBn)}: ${r.value} ${r.unit}')
+                .join(' • '),
+            at: DateTime.now(),
+            // Saved WITH the inputs so tapping the entry reopens the
+            // calculator with the same values prefilled.
+            inputs: raw,
+          ),
+          prefs,
+        );
+    _lastSavedInputsKey = _inputsKey(raw);
+    if (!quiet && mounted) {
+      // Peak-end feedback: confirm the calculation was saved to history.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('savedToHistory', isBn))),
+      );
+    }
   }
 
   /// Classifies an uncomputable state. Null means "fine or still typing":
@@ -137,6 +216,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     final raw = {
       for (final input in def.inputs) input.key: _controllerFor(input).text,
     };
+    setResultDecimals(ref.read(decimalsProvider));
     final results = tryCompute(def, raw);
     final error = _errorFor(def, raw, results);
     if (results == null || error != null) {
@@ -165,25 +245,10 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       _results = results;
       _errorKey = null;
     });
-    final prefs = ref.read(sharedPrefsProvider);
-    ref.read(historyProvider.notifier).add(
-          HistoryEntry(
-            calcId: def.id,
-            title: def.title(isBn),
-            summary: results
-                .map((r) => '${r.label(isBn)}: ${r.value} ${r.unit}')
-                .join(' • '),
-            at: DateTime.now(),
-            // Saved WITH the inputs so tapping the entry reopens the
-            // calculator with the same values prefilled.
-            inputs: raw,
-          ),
-          prefs,
-        );
-    // Peak-end feedback: confirm the calculation was saved to history.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('savedToHistory', isBn))),
-    );
+    // Results are live, so this button's real job is saving to history
+    // (its label says so now) — the debounced auto-save does the same
+    // silently when the user keeps typing.
+    _saveToHistory(def, isBn);
   }
 
   /// Opens the system share sheet with the current calculation:
@@ -235,36 +300,63 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
 
     final prefs = ref.read(sharedPrefsProvider);
     final isFav = ref.watch(favoritesProvider).contains(def.id);
+    final decimals = ref.watch(decimalsProvider);
+    setResultDecimals(decimals);
+    // A decimals change reformats the live results on the spot.
+    ref.listen<int>(decimalsProvider, (prev, next) {
+      if (prev == next) return;
+      setResultDecimals(next);
+      _scheduleLive();
+    });
     final cat = categories.firstWhere((k) => k.id == def.category,
         orElse: () => categories.first);
     final accent = categoryColor(
         def.category, Theme.of(context).brightness == Brightness.dark);
     final scheme = Theme.of(context).colorScheme;
+    // Sticky strip: only calculators with ONE headline result get it —
+    // the first result is the main one, the rest stay in the card below.
+    final mainResult =
+        def.hasMainResult && _results != null && _results!.isNotEmpty
+            ? _results!.first
+            : null;
 
     return Scaffold(
       appBar: AppBar(
+        // The title sits close to the back arrow (was a wide gap).
+        titleSpacing: 4,
         title: Text(def.title(isBn)),
         actions: [
-          // Star: at least a 48×48 tap target, 26dp icon. BOTH states are
-          // SOLID filled stars (round 3): favourited is solid cobalt,
-          // unfavourited is a filled mid-tone (same language as the Home
-          // tiles).
-          IconButton(
-            tooltip: isBn ? 'প্রিয়' : 'Favourite',
-            style: IconButton.styleFrom(
-                minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
-            icon: Icon(Icons.star,
-                size: 26,
-                color: isFav ? scheme.primary : scheme.onSurfaceVariant),
+          // Favourite star (round 4): the shared FavoriteStarButton —
+          // outline when unfavourited, filled cobalt when favourited.
+          // It sits directly in the AppBar, not hidden in a menu.
+          FavoriteStarButton(
+            isFavorite: isFav,
+            isBn: isBn,
             onPressed: () {
               ref.read(favoritesProvider.notifier).toggle(def.id, prefs);
               showFavoriteSnackBar(context, isBn, !isFav);
+            },
+          ),
+          DecimalsMenu(
+            isBn: isBn,
+            decimals: decimals,
+            onSelected: (d) async {
+              setResultDecimals(d);
+              await ref
+                  .read(decimalsProvider.notifier)
+                  .set(d, ref.read(sharedPrefsProvider));
             },
           ),
         ],
       ),
       body: Column(
         children: [
+          if (def.hasMainResult)
+            StickyResultStrip(
+              label: mainResult?.label(isBn) ?? tr('result', isBn),
+              value: mainResult?.value ?? '—',
+              unit: mainResult?.unit ?? '',
+            ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -295,7 +387,14 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                FormulaBox(text: def.formula(isBn)),
+                FormulaBox(
+                  lines: def.formulaLines(isBn),
+                  notes: def.formulaNotes(isBn),
+                  note: def.formulaNote(isBn).isEmpty
+                      ? null
+                      : def.formulaNote(isBn),
+                  isBn: isBn,
+                ),
                 const SizedBox(height: 24),
                 Row(
                   children: [
@@ -370,12 +469,20 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                       '${input.label(isBn)}: ${_controllerFor(input).text.trim()}${input.unit.isNotEmpty ? ' ${input.unit}' : ''}',
                   ].join(', '),
                 ),
+                const SizedBox(height: 24),
+                RelatedCalculators(
+                  currentId: def.id,
+                  isBn: isBn,
+                  onTap: (id) => context.push('/calc/$id'),
+                ),
               ],
             ),
           ),
-          // Thumb-zone action bar: Calculate pinned at the bottom, full
-          // width (mobile-app-ui-design skill). Flat vermilion fill comes
-          // from the ElevatedButton theme — no gradient.
+          // Thumb-zone action bar: the save action pinned at the bottom,
+          // full width (mobile-app-ui-design skill). Results are live,
+          // so this button's job is saving to history — it is the
+          // PRIMARY BLUE FilledButton now, not the old dark-red
+          // ElevatedButton (red reads as delete/danger).
           Container(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             decoration: BoxDecoration(
@@ -388,9 +495,9 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                 children: [
                   Expanded(
                     child: PressableScale(
-                      child: ElevatedButton(
+                      child: FilledButton(
                         onPressed: () => _calculate(def, isBn),
-                        child: Text(tr('calculate', isBn)),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('saveToHistory', isBn))),
                       ),
                     ),
                   ),
@@ -437,7 +544,22 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
   final _tex = TextEditingController();
   final _denier = TextEditingController();
   final _nm = TextEditingController();
+
+  /// Which field the user last typed in — the other three are computed
+  /// from it (light-blue tint + the "গণনা করা" legend below).
+  String _source = 'Ne';
   bool _updating = false;
+
+  /// Invalid-value error under the fields: 'invalidInput' (not a
+  /// number) or 'nonPositive' (0 or negative). Null while the user is
+  /// mid-typing ('-', '.', '-.') or the field is empty.
+  String? _errorKey;
+
+  // Debounced auto-save to history (same pattern as the generic page):
+  // 1 s after valid values stabilise, save once, deduped by input set.
+  Timer? _autoSaveTimer;
+  String? _lastSavedInputsKey;
+  bool _userEdited = false;
 
   @override
   void initState() {
@@ -460,11 +582,13 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
         from = 'Nm';
       }
     }
-    _updateFrom(from);
+    _source = from;
+    _updateFrom(from, notify: false);
   }
 
   @override
   void dispose() {
+    _autoSaveTimer?.cancel();
     _ne.dispose();
     _tex.dispose();
     _denier.dispose();
@@ -472,35 +596,93 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
     super.dispose();
   }
 
-  static String _fmt(double v) {
-    final s = v.toStringAsFixed(2);
-    return s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  /// A field was typed in: it becomes the source, the other three are
+  /// computed from it (and get the light-blue tint).
+  void _onFieldChanged(String field) {
+    _userEdited = true;
+    setState(() => _source = field);
+    _updateFrom(field);
   }
 
-  void _updateFrom(String from) {
+  void _clearOthers(String from) {
+    if (from != 'Ne') _ne.clear();
+    if (from != 'Tex') _tex.clear();
+    if (from != 'Denier') _denier.clear();
+    if (from != 'Nm') _nm.clear();
+  }
+
+  void _updateFrom(String from, {bool notify = true}) {
     if (_updating) return;
     _updating = true;
+    setResultDecimals(ref.read(decimalsProvider));
     final src = switch (from) {
       'Ne' => _ne,
       'Tex' => _tex,
       'Denier' => _denier,
       _ => _nm,
     };
-    final value = double.tryParse(src.text.trim());
-    if (value != null && value > 0) {
+    final text = src.text.trim();
+    // Mid-typing states ('-', '.', '-.') are not errors — wait for
+    // more input before judging the value.
+    const typing = {'-', '.', '-.'};
+    final value = double.tryParse(text);
+    String? error;
+    if (text.isEmpty) {
+      // Clearing the source clears the computed fields too, or they
+      // would show stale values from the previous input.
+      _clearOthers(from);
+    } else if (typing.contains(text)) {
+      // still typing — no error, leave the other fields alone
+    } else if (value == null) {
+      error = 'invalidInput';
+      _clearOthers(from);
+    } else if (value <= 0) {
+      // 0 or negative: a clear Bangla message, never a crash.
+      error = 'nonPositive';
+      _clearOthers(from);
+    } else {
       final all = SpinningFormulas.convertCount(value, from);
       // Setting controller.text does NOT fire onChanged, so no loop.
-      if (from != 'Ne') _ne.text = _fmt(all['Ne']!);
-      if (from != 'Tex') _tex.text = _fmt(all['Tex']!);
-      if (from != 'Denier') _denier.text = _fmt(all['Denier']!);
-      if (from != 'Nm') _nm.text = _fmt(all['Nm']!);
+      if (from != 'Ne') _ne.text = formatDecimal(all['Ne']!);
+      if (from != 'Tex') _tex.text = formatDecimal(all['Tex']!);
+      if (from != 'Denier') _denier.text = formatDecimal(all['Denier']!);
+      if (from != 'Nm') _nm.text = formatDecimal(all['Nm']!);
     }
     _updating = false;
+    if (error != _errorKey) {
+      _errorKey = error;
+      // initState computes synchronously before the first build, so it
+      // must not call setState there.
+      if (notify && mounted) setState(() {});
+    }
+    if (error == null && value != null && value > 0) _scheduleAutoSave();
+  }
+
+  void _scheduleAutoSave() {
+    _autoSaveTimer?.cancel();
+    if (!_userEdited || _errorKey != null || _ne.text.isEmpty) return;
+    _autoSaveTimer = Timer(const Duration(seconds: 1), () {
+      if (!mounted) return;
+      final inputs = {
+        'Ne': _ne.text,
+        'Tex': _tex.text,
+        'Denier': _denier.text,
+        'Nm': _nm.text,
+      };
+      if (_inputsKey(inputs) == _lastSavedInputsKey) return;
+      _saveHistory();
+    });
   }
 
   void _saveHistory() {
     final prefs = ref.read(sharedPrefsProvider);
     final isBn = ref.read(isBnProvider);
+    final inputs = {
+      'Ne': _ne.text,
+      'Tex': _tex.text,
+      'Denier': _denier.text,
+      'Nm': _nm.text,
+    };
     ref.read(historyProvider.notifier).add(
           HistoryEntry(
             calcId: 'sp-count',
@@ -508,15 +690,50 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
             summary:
                 'Ne ${_ne.text} • Tex ${_tex.text} • Denier ${_denier.text} • Nm ${_nm.text}',
             at: DateTime.now(),
-            inputs: {
-              'Ne': _ne.text,
-              'Tex': _tex.text,
-              'Denier': _denier.text,
-              'Nm': _nm.text,
-            },
+            inputs: inputs,
           ),
           prefs,
         );
+    _lastSavedInputsKey = _inputsKey(inputs);
+  }
+
+  /// Clears ALL inputs at once (the user asked for a Reset that empties
+  /// the fields, not one that restores the Ne 30 default).
+  void _reset() {
+    _userEdited = true;
+    setState(() {
+      _source = 'Ne';
+      _errorKey = null;
+      _ne.clear();
+      _tex.clear();
+      _denier.clear();
+      _nm.clear();
+    });
+  }
+
+  void _copyField(TextEditingController c) {
+    final isBn = ref.read(isBnProvider);
+    Clipboard.setData(ClipboardData(text: c.text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('copied', isBn))),
+    );
+  }
+
+  Widget _countField(
+      String key, TextEditingController controller, String label, bool isBn) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: NumField(
+        label: label,
+        controller: controller,
+        // Every field except the one being typed is a computed value:
+        // light-blue tint + the legend above the fields says so.
+        isComputed: _source != key,
+        isBn: isBn,
+        onCopy: () => _copyField(controller),
+        onChanged: (_) => _onFieldChanged(key),
+      ),
+    );
   }
 
   /// "Ne 30 • Tex 19.68 • Denier 177.17 • Nm 50.79" — for copy/share.
@@ -526,47 +743,133 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
   @override
   Widget build(BuildContext context) {
     final isBn = ref.watch(isBnProvider);
+    final decimals = ref.watch(decimalsProvider);
+    setResultDecimals(decimals);
+    // A decimals change reformats the converted values on the spot.
+    ref.listen<int>(decimalsProvider, (prev, next) {
+      if (prev == next) return;
+      setResultDecimals(next);
+      _updateFrom(_source);
+    });
+    final prefs = ref.read(sharedPrefsProvider);
+    final isFav = ref.watch(favoritesProvider).contains('sp-count');
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar:
-          AppBar(title: Text(isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion')),
+      appBar: AppBar(
+        // The title sits close to the back arrow (was a wide gap).
+        titleSpacing: 4,
+        title: Text(isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion'),
+        actions: [
+          // Favourite star, directly visible top-right (not in a menu).
+          FavoriteStarButton(
+            isFavorite: isFav,
+            isBn: isBn,
+            onPressed: () {
+              ref.read(favoritesProvider.notifier).toggle('sp-count', prefs);
+              showFavoriteSnackBar(context, isBn, !isFav);
+            },
+          ),
+          DecimalsMenu(
+            isBn: isBn,
+            decimals: decimals,
+            onSelected: (d) async {
+              setResultDecimals(d);
+              await ref
+                  .read(decimalsProvider.notifier)
+                  .set(d, ref.read(sharedPrefsProvider));
+            },
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          const FormulaBox(
-              text:
-                  'Tex = 590.5 / Ne  •  Denier = 5315 / Ne  •  Nm = Ne × 1.693'),
+          FormulaBox(
+            lines: const [
+              'Tex = 590.5 / Ne',
+              'Denier = 5315 / Ne',
+              'Nm = Ne × 1.693',
+            ],
+            notes: [
+              isBn
+                  ? 'Tex: ১০০০ মিটার সুতার ওজন (গ্রামে) — সরাসরি পদ্ধতি, সংখ্যা বড় মানে মোটা সুতা'
+                  : 'Tex: weight in grams of 1000 m of yarn — direct system, bigger number means coarser yarn',
+              isBn
+                  ? 'Denier: ৯০০০ মিটার সুতার ওজন (গ্রামে) — সরাসরি পদ্ধতি'
+                  : 'Denier: weight in grams of 9000 m of yarn — direct system',
+              isBn
+                  ? 'Nm (মেট্রিক কাউন্ট): ১ গ্রাম সুতার দৈর্ঘ্য (মিটার) — পরোক্ষ পদ্ধতি, সংখ্যা বড় মানে চিকন সুতা'
+                  : 'Nm (metric count): metres of yarn per gram — indirect system, bigger number means finer yarn',
+            ],
+            note: isBn
+                ? 'Ne (ইংরেজি কাউন্ট): ১ পাউন্ড (৪৫৩.৬ গ্রাম) সুতায় ৮৪০ গজের হাংক কয়টি — পরোক্ষ পদ্ধতি, সংখ্যা বড় মানে চিকন সুতা।'
+                : 'Ne (English count): how many 840-yard hanks weigh one pound (453.6 g) — indirect system, bigger number means finer yarn.',
+            isBn: isBn,
+          ),
           const SizedBox(height: 12),
           Text(tr('bidirectionalHint', isBn),
               style: TextStyle(color: Theme.of(context).hintColor)),
           const SizedBox(height: 16),
-          NumField(
-              label: 'Ne',
-              controller: _ne,
-              onChanged: (_) => _updateFrom('Ne')),
-          const SizedBox(height: 10),
-          NumField(
-              label: 'Tex',
-              controller: _tex,
-              onChanged: (_) => _updateFrom('Tex')),
-          const SizedBox(height: 10),
-          NumField(
-              label: 'Denier',
-              controller: _denier,
-              onChanged: (_) => _updateFrom('Denier')),
-          const SizedBox(height: 10),
-          NumField(
-              label: 'Nm',
-              controller: _nm,
-              onChanged: (_) => _updateFrom('Nm')),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: () {
-              _saveHistory();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(tr('savedToHistory', isBn))),
-              );
-            },
-            child: Text(isBn ? 'সংরক্ষণ করুন' : 'Save to History'),
+          // Legend for the computed-field tint.
+          Row(
+            children: [
+              Icon(Icons.info_outline, size: 14, color: scheme.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  tr('calculatedHint', isBn),
+                  style: TextStyle(fontSize: 12.5, color: scheme.primary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _countField(
+              'Ne', _ne, isBn ? 'Ne (ইংরেজি কাউন্ট)' : 'Ne (English count)', isBn),
+          _countField('Tex', _tex, isBn ? 'Tex (টেক্স)' : 'Tex', isBn),
+          _countField(
+              'Denier', _denier, isBn ? 'Denier (ডেনিয়ার)' : 'Denier', isBn),
+          _countField(
+              'Nm', _nm, isBn ? 'Nm (মেট্রিক কাউন্ট)' : 'Nm (Metric count)', isBn),
+          if (_errorKey != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline, size: 18, color: scheme.error),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr(_errorKey!, isBn),
+                    style: TextStyle(
+                        color: scheme.error, fontSize: 13, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ] else
+            const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: PressableScale(
+                  child: FilledButton(
+                    onPressed: () {
+                      _saveHistory();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(tr('savedToHistory', isBn))),
+                      );
+                    },
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('saveToHistory', isBn))),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton(
+                onPressed: _reset,
+                child: Text(tr('reset', isBn)),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           // Copy + Share the four converted values (same pair as the
@@ -617,6 +920,22 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          // "উদাহরণ" button: fills Ne with 30 so the conversion runs at
+          // once — the old small grey tip text was easy to miss.
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                _userEdited = true;
+                setState(() => _source = 'Ne');
+                _ne.text = '30';
+                _updateFrom('Ne');
+              },
+              icon: const Icon(Icons.lightbulb_outline, size: 18),
+              label: Text(isBn ? 'উদাহরণ: Ne = 30' : 'Example: Ne = 30'),
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
             isBn
@@ -629,6 +948,12 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
             calculatorName: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion',
             isBn: isBn,
             details: _allCounts,
+          ),
+          const SizedBox(height: 24),
+          RelatedCalculators(
+            currentId: 'sp-count',
+            isBn: isBn,
+            onTap: (id) => context.push('/calc/$id'),
           ),
         ],
       ),
@@ -657,6 +982,12 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   /// invalid-input message under it instead of silently clearing.
   bool _lotInvalid = false;
 
+  // Debounced auto-save to history (same pattern as the generic page):
+  // 1 s after valid values stabilise, save once, deduped by input set.
+  Timer? _autoSaveTimer;
+  String? _lastSavedInputsKey;
+  bool _userEdited = false;
+
   @override
   void initState() {
     super.initState();
@@ -683,6 +1014,7 @@ class _AqlPageState extends ConsumerState<AqlPage> {
 
   @override
   void dispose() {
+    _autoSaveTimer?.cancel();
     _lot.dispose();
     _defects.dispose();
     super.dispose();
@@ -698,48 +1030,111 @@ class _AqlPageState extends ConsumerState<AqlPage> {
       _lotInvalid = _lot.text.trim().isNotEmpty && lot == null;
       _result = lot == null ? null : getAqlResult(lot, _aql, _level);
     });
+    _scheduleAutoSave();
+  }
+
+  void _scheduleAutoSave() {
+    _autoSaveTimer?.cancel();
+    if (!_userEdited || _result == null) return;
+    _autoSaveTimer = Timer(const Duration(seconds: 1), () {
+      if (!mounted) return;
+      final inputs = {
+        'lot': _lot.text.trim(),
+        'defects': _defects.text.trim(),
+        'aql': _aql,
+        'level': _level,
+      };
+      if (_inputsKey(inputs) == _lastSavedInputsKey) return;
+      _saveHistory(ref.read(isBnProvider));
+    });
+  }
+
+  void _saveHistory(bool isBn) {
+    if (_result == null) return;
+    final prefs = ref.read(sharedPrefsProvider);
+    final inputs = {
+      'lot': _lot.text.trim(),
+      'defects': _defects.text.trim(),
+      'aql': _aql,
+      'level': _level,
+    };
+    ref.read(historyProvider.notifier).add(
+          HistoryEntry(
+            calcId: 'tt-aql',
+            title: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
+            summary:
+                'Lot ${_lot.text.trim()} • AQL $_aql • Sample ${_result!.sample} • Ac ${_result!.accept} / Re ${_result!.reject}',
+            at: DateTime.now(),
+            inputs: inputs,
+          ),
+          prefs,
+        );
+    _lastSavedInputsKey = _inputsKey(inputs);
+  }
+
+  /// Restores the defaults (lot 1000, AQL 2.5, G2) and recomputes.
+  void _reset() {
+    _userEdited = true;
+    setState(() {
+      _lot.text = '1000';
+      _defects.text = '0';
+      _aql = '2.5';
+      _level = 'G2';
+    });
+    _recompute();
   }
 
   void _calculate(bool isBn) {
     _recompute();
     if (_result != null) {
-      final prefs = ref.read(sharedPrefsProvider);
-      ref.read(historyProvider.notifier).add(
-            HistoryEntry(
-              calcId: 'tt-aql',
-              title: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
-              summary:
-                  'Lot ${_lot.text.trim()} • AQL $_aql • Sample ${_result!.sample} • Ac ${_result!.accept} / Re ${_result!.reject}',
-              at: DateTime.now(),
-              inputs: {
-                'lot': _lot.text.trim(),
-                'defects': _defects.text.trim(),
-                'aql': _aql,
-                'level': _level,
-              },
-            ),
-            prefs,
-          );
+      _saveHistory(isBn);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('savedToHistory', isBn))),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final isBn = ref.watch(isBnProvider);
+    final prefs = ref.read(sharedPrefsProvider);
+    final isFav = ref.watch(favoritesProvider).contains('tt-aql');
     final found = int.tryParse(_defects.text.trim()) ?? 0;
     final passed = _result != null && found <= _result!.accept;
     return Scaffold(
-      appBar: AppBar(title: Text(isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling')),
+      appBar: AppBar(
+        // The title sits close to the back arrow (was a wide gap).
+        titleSpacing: 4,
+        title: Text(isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling'),
+        actions: [
+          // Favourite star, directly visible top-right (not in a menu).
+          FavoriteStarButton(
+            isFavorite: isFav,
+            isBn: isBn,
+            onPressed: () {
+              ref.read(favoritesProvider.notifier).toggle('tt-aql', prefs);
+              showFavoriteSnackBar(context, isBn, !isFav);
+            },
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          const FormulaBox(
-              text: 'ISO 2859-1 — General Inspection Level II (G2) default'),
+          FormulaBox(
+            lines: const [
+              'ISO 2859-1 — General Inspection Level II (G2) default'
+            ],
+            isBn: isBn,
+          ),
           const SizedBox(height: 16),
           NumField(
               label: tr('lotSize', isBn),
               controller: _lot,
-              onChanged: (_) => _recompute()),
+              onChanged: (_) {
+                _userEdited = true;
+                _recompute();
+              }),
           if (_lotInvalid) ...[
             const SizedBox(height: 8),
             Row(
@@ -762,6 +1157,9 @@ class _AqlPageState extends ConsumerState<AqlPage> {
           ],
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
+            // A fresh key on reset so the dropdown actually shows the
+            // restored value (initialValue is ignored after first build).
+            key: ValueKey('aql-$_aql'),
             initialValue: _aql,
             decoration: InputDecoration(labelText: tr('aqlLevel', isBn)),
             items: ['1.0', '1.5', '2.5', '4.0']
@@ -769,11 +1167,13 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                 .toList(),
             onChanged: (v) {
               _aql = v!;
+              _userEdited = true;
               _recompute();
             },
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
+            key: ValueKey('level-$_level'),
             initialValue: _level,
             decoration: InputDecoration(labelText: tr('inspectionLevel', isBn)),
             items: ['G1', 'G2', 'G3']
@@ -781,15 +1181,41 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                 .toList(),
             onChanged: (v) {
               _level = v!;
+              _userEdited = true;
               _recompute();
             },
           ),
           const SizedBox(height: 10),
-          NumField(label: tr('defectsFound', isBn), controller: _defects),
+          NumField(
+            label: tr('defectsFound', isBn),
+            controller: _defects,
+            onChanged: (_) {
+              // The verdict line below reads this field, so the page
+              // must rebuild as the user types.
+              _userEdited = true;
+              setState(() {});
+              _scheduleAutoSave();
+            },
+          ),
           const SizedBox(height: 16),
-          ElevatedButton(
-              onPressed: () => _calculate(isBn),
-              child: Text(tr('calculate', isBn))),
+          Row(
+            children: [
+              Expanded(
+                child: PressableScale(
+                  child: FilledButton(
+                      onPressed: () => _calculate(isBn),
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(tr('saveToHistory', isBn)))),
+                ),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton(
+                onPressed: _reset,
+                child: Text(tr('reset', isBn)),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
           if (_result != null)
             ResultCard(
@@ -872,6 +1298,12 @@ class _AqlPageState extends ConsumerState<AqlPage> {
             details:
                 'Lot ${_lot.text.trim()} • AQL $_aql • Level $_level • Defects ${_defects.text.trim()}',
           ),
+          const SizedBox(height: 24),
+          RelatedCalculators(
+            currentId: 'tt-aql',
+            isBn: isBn,
+            onTap: (id) => context.push('/calc/$id'),
+          ),
         ],
       ),
     );
@@ -921,6 +1353,15 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
     }
   }
 
+  /// Restores the defaults (100, length, m→yd).
+  void _reset() {
+    setState(() {
+      _value.text = '100';
+      _type = 'length';
+      _dir = 'm→yd';
+    });
+  }
+
   @override
   void dispose() {
     _value.dispose();
@@ -930,18 +1371,74 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
   @override
   Widget build(BuildContext context) {
     final isBn = ref.watch(isBnProvider);
+    final decimals = ref.watch(decimalsProvider);
+    setResultDecimals(decimals);
+    // A decimals change reformats the converted value on the spot.
+    ref.listen<int>(decimalsProvider, (prev, next) {
+      if (prev == next) return;
+      setResultDecimals(next);
+      setState(() {});
+    });
+    final prefs = ref.read(sharedPrefsProvider);
+    final isFav = ref.watch(favoritesProvider).contains('co-unit');
     final v = double.tryParse(_value.text.trim());
     final out = v == null ? null : _convert(v);
     return Scaffold(
-      appBar: AppBar(title: Text(isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      appBar: AppBar(
+        // The title sits close to the back arrow (was a wide gap).
+        titleSpacing: 4,
+        title: Text(isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter'),
+        actions: [
+          // Favourite star, directly visible top-right (not in a menu).
+          FavoriteStarButton(
+            isFavorite: isFav,
+            isBn: isBn,
+            onPressed: () {
+              ref.read(favoritesProvider.notifier).toggle('co-unit', prefs);
+              showFavoriteSnackBar(context, isBn, !isFav);
+            },
+          ),
+          DecimalsMenu(
+            isBn: isBn,
+            decimals: decimals,
+            onSelected: (d) async {
+              setResultDecimals(d);
+              await ref
+                  .read(decimalsProvider.notifier)
+                  .set(d, ref.read(sharedPrefsProvider));
+            },
+          ),
+        ],
+      ),
+      body: Column(
         children: [
-          // The formula was missing on this page — every calculator page
-          // shows one, so the conversion factors live here.
-          const FormulaBox(
-              text:
-                  '1 m = 1.0936 yd  •  1 yd = 0.9144 m  •  1 cm = 0.3937 in  •  1 in = 2.54 cm  •  1 kg = 2.2046 lb  •  1 lb = 0.4536 kg  •  1 g = 0.0353 oz  •  °F = °C × 9/5 + 32'),
+          // One main result, so the unit converter gets the sticky
+          // strip: the converted value stays visible while typing.
+          StickyResultStrip(
+            label: tr('result', isBn),
+            value: out == null ? '—' : formatDecimal(out),
+            unit: out == null ? '' : _dir.split('→').last,
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                // The formula was missing on this page — every calculator
+                // page shows one, so the conversion factors live here,
+                // one per line in the collapsible card.
+                FormulaBox(
+                  lines: const [
+                    '1 m = 1.0936 yd',
+                    '1 yd = 0.9144 m',
+                    '1 cm = 0.3937 in',
+                    '1 in = 2.54 cm',
+                    '1 kg = 2.2046 lb',
+                    '1 lb = 0.4536 kg',
+                    '1 g = 0.0353 oz',
+                    '°F = °C × 9/5 + 32',
+                  ],
+                  isBn: isBn,
+                ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
             initialValue: _type,
@@ -991,7 +1488,7 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
                   results: [
                     (
                       isBn ? 'ফলাফল' : 'Result',
-                      '${out.toStringAsFixed(2)} ${_dir.split('→').last}'
+                      '${formatDecimal(out)} ${_dir.split('→').last}'
                     ),
                   ],
                   formula: _dir,
@@ -1013,14 +1510,33 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
                 CalcResult(
                     labelBn: 'ফলাফল',
                     labelEn: 'Result',
-                    value: out.toStringAsFixed(2))
+                    value: formatDecimal(out))
               ],
             ),
+          if (out != null) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: _reset,
+                child: Text(tr('reset', isBn)),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           ReportErrorButton(
             calculatorName: isBn ? 'ইউনিট কনভার্টার' : 'Unit Converter',
             isBn: isBn,
             details: '${_value.text.trim()} $_dir',
+          ),
+          const SizedBox(height: 24),
+          RelatedCalculators(
+            currentId: 'co-unit',
+            isBn: isBn,
+            onTap: (id) => context.push('/calc/$id'),
+          ),
+              ],
+            ),
           ),
         ],
       ),

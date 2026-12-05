@@ -70,5 +70,21 @@ void main() {
         expect(tryCompute(def, raw), isNull, reason: def.id);
       }
     });
+
+    test('every calculator computes valid results from its defaults', () {
+      // The page opens with defaults filled in, so the first paint must
+      // already show real results — never a null or a "—" value.
+      for (final def in allCalculators) {
+        if (def.special.isNotEmpty) continue;
+        final raw = {
+          for (final i in def.inputs)
+            i.key: (i.defaultValue ?? 1).toString(),
+        };
+        final results = tryCompute(def, raw);
+        expect(results, isNotNull, reason: '${def.id}: no results');
+        expect(results!.any((r) => r.value == '—'), isFalse,
+            reason: '${def.id}: a result is —');
+      }
+    });
   });
 }

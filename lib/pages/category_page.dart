@@ -93,24 +93,12 @@ class CategoryPage extends ConsumerWidget {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Star: at least a 48×48 tap target, 26dp icon.
-                      // BOTH states are SOLID filled stars (round 3):
-                      // favourited is solid cobalt, unfavourited is a
-                      // filled mid-tone (same language as the Home tiles).
-                      IconButton(
-                        tooltip: isBn ? 'প্রিয়' : 'Favourite',
-                        style: IconButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                            padding: EdgeInsets.zero),
-                        icon: Icon(
-                          Icons.star,
-                          size: 26,
-                          color: favorites.contains(c.id)
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                        ),
+                      // Favourite star (round 4): the shared
+                      // FavoriteStarButton — outline when unfavourited,
+                      // filled cobalt when favourited.
+                      FavoriteStarButton(
+                        isFavorite: favorites.contains(c.id),
+                        isBn: isBn,
                         onPressed: () {
                           final added = !favorites.contains(c.id);
                           ref.read(favoritesProvider.notifier).toggle(

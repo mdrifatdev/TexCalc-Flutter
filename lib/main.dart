@@ -54,6 +54,7 @@ Future<void> main() async {
   // Load persisted state before the first frame.
   await container.read(themeModeProvider.notifier).load(prefs);
   await container.read(localeProvider.notifier).load(prefs);
+  await container.read(decimalsProvider.notifier).load(prefs);
   await container.read(favoritesProvider.notifier).load(prefs);
   await container.read(historyProvider.notifier).load(prefs);
 

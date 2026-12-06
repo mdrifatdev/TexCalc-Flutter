@@ -30,7 +30,7 @@ const Map<String, Map<String, String>> _t = {
     'liveHint': 'সব ইনপুট দিন — ফলাফল এখানে দেখাবে, Calculate চাপতে হবে না',
     'bidirectionalHint': 'যেকোনো একটি ফিল্ডে মান লিখুন — বাকিগুলো স্বয়ংক্রিয়ভাবে গণনা হবে',
     'calculators': 'ক্যালকুলেটর',
-    'version': 'ভার্সন 1.0.27',
+    'version': 'ভার্সন 1.0.28',
     'author': 'Md Rifat Aslam • Textile Engineer & Programmer',
     'lotSize': 'লট সাইজ',
     'aqlLevel': 'AQL লেভেল',
@@ -78,6 +78,10 @@ const Map<String, Map<String, String>> _t = {
     'calculatedHint': 'নীল ফিল্ডগুলো স্বয়ংক্রিয়ভাবে গণনা করা',
     'nonPositive':
         '০ বা ঋণাত্মক মান দিয়ে হিসাব করা যাবে না — ধনাত্মক সংখ্যা দিন',
+    'negativeInput':
+        'ঋণাত্মক মান দিয়ে হিসাব করা যাবে না — ০ বা তার বেশি সংখ্যা দিন',
+    'lotTooSmall': 'লট সাইজ কমপক্ষে ২ হতে হবে — ১ পিসের লটে স্যাম্পলিং হয় না',
+    'unknownCategory': 'এই বিভাগটি পাওয়া যায়নি',
     'feedbackNoMail':
         'মেইল অ্যাপ খোলা যায়নি — mdrifatdevs@gmail.com-এ লিখুন',
     'showFormula': 'সূত্র দেখুন',
@@ -121,7 +125,7 @@ const Map<String, Map<String, String>> _t = {
     'liveHint': 'Enter all inputs — results appear here, no need to tap Calculate',
     'bidirectionalHint': 'Type in any field — the rest are calculated automatically',
     'calculators': 'calculators',
-    'version': 'Version 1.0.27',
+    'version': 'Version 1.0.28',
     'author': 'Md Rifat Aslam • Textile Engineer & Programmer',
     'lotSize': 'Lot Size',
     'aqlLevel': 'AQL Level',
@@ -170,6 +174,11 @@ const Map<String, Map<String, String>> _t = {
     'calculatedHint': 'Blue fields are calculated automatically',
     'nonPositive':
         'Cannot calculate with zero or negative values — enter a positive number',
+    'negativeInput':
+        'Negative values are not allowed — enter 0 or more',
+    'lotTooSmall':
+        'Lot size must be at least 2 — a lot of 1 piece cannot be sampled',
+    'unknownCategory': 'This category was not found',
     'feedbackNoMail':
         'Could not open the mail app — write to mdrifatdevs@gmail.com',
     'showFormula': 'Show formula',

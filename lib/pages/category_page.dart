@@ -15,8 +15,36 @@ class CategoryPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isBn = ref.watch(isBnProvider);
-    final cat = categories.firstWhere((c) => c.id == categoryId,
-        orElse: () => categories.first);
+    // Bug 17: an unknown id (bad deep link) must show an error/empty
+    // state — never silently serve the first category's content.
+    final matches = categories.where((c) => c.id == categoryId);
+    if (matches.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('categories', isBn))),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.error_outline,
+                    size: 40, color: Theme.of(context).colorScheme.error),
+                const SizedBox(height: 12),
+                Text(
+                  tr('unknownCategory', isBn),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                      fontSize: 15,
+                      height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    final cat = matches.first;
     final calcs = calculatorsForCategory(cat.id);
     final favorites = ref.watch(favoritesProvider);
     final accent =

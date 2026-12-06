@@ -4,6 +4,7 @@
 // text and a compute function that uses the ported formulas.
 
 import 'formulas.dart';
+import 'validation.dart';
 
 class CalcInput {
   const CalcInput({
@@ -1668,6 +1669,10 @@ List<CalcResult>? tryCompute(CalcDef def, Map<String, String> raw) {
     if (parsed == null) return null;
     values[input.key] = parsed;
   }
+  // Bug 8: physical quantities are never negative — a negative input
+  // is not computable, whatever the formula would say with it. The
+  // shared helper judges the sign, so the rule matches the pages.
+  if (raw.values.any(isNegativeNumber)) return null;
   try {
     return def.compute(values, {});
   } catch (_) {

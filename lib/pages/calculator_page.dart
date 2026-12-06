@@ -14,6 +14,7 @@ import '../core/formulas.dart';
 import '../core/localization.dart';
 import '../core/providers.dart';
 import '../core/share_text.dart';
+import '../core/validation.dart';
 import '../widgets/widgets.dart';
 
 /// Stable dedupe key for an input set (sorted "key=value" pairs), so
@@ -313,11 +314,16 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
 
   /// Classifies an uncomputable state. Null means "fine or still typing":
   /// missing inputs are not an error — the user is mid-typing.
+  /// Bug 8: a negative physical quantity is an error, never a valid
+  /// result — the shared helper judges it, so every page agrees.
   String? _errorFor(
       CalcDef def, Map<String, String> raw, List<CalcResult>? results) {
     if (raw.values.any((t) => t.trim().isEmpty)) return null;
     if (raw.values.any((t) => double.tryParse(t.trim()) == null)) {
       return 'invalidInput';
+    }
+    if (raw.values.any(isNegativeNumber)) {
+      return 'negativeInput';
     }
     if (results == null || results.any((r) => r.value == '—')) {
       return 'notComputable';
@@ -753,8 +759,11 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
   }
 
   /// Shares the four converted values (used by the ⋮ menu and by the
-  /// Copy/Share row below the fields).
+  /// Copy/Share row below the fields). Bug 6: nothing to share while
+  /// the fields are empty — the callers disable the buttons, and this
+  /// guard stops a stray call from sharing blanks.
   Future<void> _shareAll() async {
+    if (!_hasResult) return;
     final isBn = ref.read(isBnProvider);
     final text = buildShareText(
       title: isBn ? 'কাউন্ট কনভার্সন' : 'Count Conversion',
@@ -847,7 +856,10 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
       // would show stale values from the previous input.
       _clearOthers(from);
     } else if (typing.contains(text)) {
-      // still typing — no error, leave the other fields alone
+      // Still typing — no error, but the other fields must not keep
+      // values computed from the deleted input (bug 13): clear them,
+      // or a half-typed '-' shows the old conversion as if valid.
+      _clearOthers(from);
     } else if (value == null) {
       error = 'invalidInput';
       _clearOthers(from);
@@ -955,6 +967,16 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
   String get _allCounts =>
       'Ne ${_ne.text} • Tex ${_tex.text} • Denier ${_denier.text} • Nm ${_nm.text}';
 
+  /// True only when all four fields hold a valid converted value — the
+  /// only state in which Copy/Share mean anything (bug 6: with empty
+  /// fields Share must be disabled, not share blanks).
+  bool get _hasResult =>
+      _errorKey == null &&
+      _ne.text.isNotEmpty &&
+      _tex.text.isNotEmpty &&
+      _denier.text.isNotEmpty &&
+      _nm.text.isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     final isBn = ref.watch(isBnProvider);
@@ -986,8 +1008,11 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
           ),
           // Round 5: one clear ⋮ menu — Share, Show formula, Report a
           // wrong formula, then the decimal places setting.
+          // Bug 6: Share is disabled while there is no result to share
+          // (the generic/AQL/unit pages already gate it this way).
           CalculatorMenu(
             isBn: isBn,
+            shareEnabled: _hasResult,
             onShare: _shareAll,
             onShowFormula: _showFormula,
             onReportError: () => openFeedback(
@@ -1102,17 +1127,20 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
           ),
           const SizedBox(height: 12),
           // Copy + Share the four converted values (same pair as the
-          // generic result card).
+          // generic result card). Bug 6: both are disabled while there
+          // is no result — empty fields must not copy/share blanks.
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: _allCounts));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(tr('copied', isBn))),
-                    );
-                  },
+                  onPressed: _hasResult
+                      ? () {
+                          Clipboard.setData(ClipboardData(text: _allCounts));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(tr('copied', isBn))),
+                          );
+                        }
+                      : null,
                   icon: const Icon(Icons.copy, size: 18),
                   label: Text(tr('copy', isBn)),
                 ),
@@ -1120,7 +1148,7 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
               const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _shareAll,
+                  onPressed: _hasResult ? _shareAll : null,
                   icon: const Icon(Icons.share, size: 18),
                   label: Text(tr('share', isBn)),
                 ),
@@ -1214,6 +1242,11 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   /// The lot field has text but is not a number — show the Bangla
   /// invalid-input message under it instead of silently clearing.
   bool _lotInvalid = false;
+
+  /// The lot parses but is below 2 — ISO 2859-1 has no sampling plan
+  /// for a lot of 1 (bug 12). The last valid result stays on screen
+  /// and this message explains why, instead of the card vanishing.
+  bool _lotTooSmall = false;
 
   /// Parsed "Defects Found" — null when empty or invalid. Bug 1: the
   /// old `int.tryParse(...) ?? 0` turned garbage ('abc' / '-3' / '1.5')
@@ -1322,17 +1355,26 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   /// An unparseable lot size clears the result and flags the Bangla
   /// invalid-input message instead of crashing. A "Defects Found" value
   /// that is not a non-negative integer (bug 1) flags the defects error
-  /// and clears the parsed value, so no verdict is shown for it.
+  /// and clears the parsed value, so no verdict is shown for it — the
+  /// shared parseNonNegativeInt helper judges it, with the same
+  /// semantics as the step-1 fix. A lot below 2 (bug 12) keeps the
+  /// last valid result and flags the lot-too-small message instead of
+  /// silently clearing the card.
   void _recompute() {
     final lot = int.tryParse(_lot.text.trim());
-    final defects = int.tryParse(_defects.text.trim());
+    final defects = parseNonNegativeInt(_defects.text.trim());
     setState(() {
       _lotInvalid = _lot.text.trim().isNotEmpty && lot == null;
-      _defectsInvalid = _defects.text.trim().isNotEmpty &&
-          (defects == null || defects < 0);
-      _defectsParsed =
-          (defects != null && defects >= 0) ? defects : null;
-      _result = lot == null ? null : getAqlResult(lot, _aql, _level);
+      _lotTooSmall = lot != null && lot < 2;
+      _defectsInvalid =
+          _defects.text.trim().isNotEmpty && defects == null;
+      _defectsParsed = defects;
+      if (lot == null) {
+        _result = null;
+      } else if (lot >= 2) {
+        _result = getAqlResult(lot, _aql, _level);
+      }
+      // lot < 2 but parseable: leave _result as the last valid result.
     });
     _scheduleAutoSave();
   }
@@ -1340,7 +1382,13 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   void _scheduleAutoSave() {
     _autoSaveTimer?.cancel();
     // Bug 1: never auto-save an invalid defects value.
-    if (!_userEdited || _result == null || _defectsInvalid) return;
+    // Bug 12: never auto-save while the lot is below 2.
+    if (!_userEdited ||
+        _result == null ||
+        _defectsInvalid ||
+        _lotTooSmall) {
+      return;
+    }
     _autoSaveTimer = Timer(const Duration(seconds: 1), () {
       if (!mounted) return;
       final inputs = {
@@ -1356,7 +1404,8 @@ class _AqlPageState extends ConsumerState<AqlPage> {
 
   void _saveHistory(bool isBn) {
     // Bug 1: never save an entry whose defects value is invalid.
-    if (_result == null || _defectsInvalid) return;
+    // Bug 12: never save an entry whose lot is below 2.
+    if (_result == null || _defectsInvalid || _lotTooSmall) return;
     final prefs = ref.read(sharedPrefsProvider);
     final inputs = {
       'lot': _lot.text.trim(),
@@ -1395,6 +1444,14 @@ class _AqlPageState extends ConsumerState<AqlPage> {
 
   void _calculate(bool isBn) {
     _recompute();
+    // Bug 12: a lot below 2 has no sampling plan — say so instead of
+    // saving the stale result the card still shows.
+    if (_lotTooSmall) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('lotTooSmall', isBn))),
+      );
+      return;
+    }
     if (_result != null) {
       _saveHistory(isBn);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1514,7 +1571,7 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                     _userEdited = true;
                     _recompute();
                   }),
-              if (_lotInvalid) ...[
+              if (_lotInvalid || _lotTooSmall) ...[
                 const SizedBox(height: 8),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1525,7 +1582,8 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        tr('invalidInput', isBn),
+                        tr(_lotTooSmall ? 'lotTooSmall' : 'invalidInput',
+                            isBn),
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                             fontSize: 13,
@@ -1785,7 +1843,15 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
     final isFav = ref.watch(favoritesProvider).contains('co-unit');
     final scheme = Theme.of(context).colorScheme;
     final v = double.tryParse(_value.text.trim());
-    final out = v == null ? null : _convert(v);
+    // Bug 9: a negative length or weight is physically meaningless —
+    // show no result and a clear message instead of converting it.
+    // Temperature is the only converter where negatives are valid.
+    // The shared helper judges the sign, so the rule matches the
+    // generic pages.
+    final negative = v != null &&
+        _type != 'temperature' &&
+        validateNumber(_value.text.trim()) == InvalidReason.negative;
+    final out = (v == null || negative) ? null : _convert(v);
     return Scaffold(
       appBar: AppBar(
         // The title sits close to the back arrow (was a wide gap).
@@ -1934,6 +2000,26 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
                       onChanged: (_) => setState(() {})),
                 ],
               ),
+              // Bug 9: a negative length/weight shows this message
+              // where the result card would be — never a conversion.
+              if (negative) ...[
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline,
+                        size: 18, color: scheme.error),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tr('negativeInput', isBn),
+                        style: TextStyle(
+                            color: scheme.error, fontSize: 13, height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 24),
               // (3) Related calculators.
               RelatedCalculators(

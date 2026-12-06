@@ -279,14 +279,19 @@ final List<CalcDef> allCalculators = [
     ],
     compute: (v, _) {
       final ms = SpinningFormulas.travelerSpeedMs(v['rpm']!, v['ringDia']!);
+      // Bug 10 fix: ONE limit (45 m/s, SpinningFormulas
+      // .travelerSpeedLimitMs) for the verdict AND Max RPM — the old
+      // page judged "Safe" at 45 but capped RPM at 40.
+      const limit = SpinningFormulas.travelerSpeedLimitMs;
+      final limitStr = limit.toStringAsFixed(0);
       return [
         r('ট্র্যাভেলার স্পিড (মিটার/মিনিট)', 'Traveler Speed (m/min)',
             SpinningFormulas.travelerSpeedMMin(v['rpm']!, v['ringDia']!), 'm/min', 0),
         r('ট্র্যাভেলার স্পিড (মিটার/সেকেন্ড)', 'Traveler Speed (m/s)', ms, 'm/s'),
-        r('সর্বোচ্চ RPM (40 m/s সীমায়)', 'Max RPM (at 40 m/s limit)',
-            SpinningFormulas.maxSpindleRpm(v['ringDia']!, 40), 'rpm', 0),
+        r('সর্বোচ্চ RPM ($limitStr m/s সীমায়)', 'Max RPM (at $limitStr m/s limit)',
+            SpinningFormulas.maxSpindleRpm(v['ringDia']!, limit), 'rpm', 0),
         rt('সতর্কতা', 'Verdict',
-            ms <= 45 ? 'Safe (≤ 45 m/s)' : 'Over limit — reduce RPM or ring size'),
+            ms <= limit ? 'Safe (≤ $limitStr m/s)' : 'Over limit — reduce RPM or ring size'),
       ];
     },
   ),
@@ -406,8 +411,8 @@ final List<CalcDef> allCalculators = [
   CalcDef(
     id: 'wv-efficiency', category: 'weaving',
     titleBn: 'এফিশিয়েন্সি ও প্রডাকশন', titleEn: 'Efficiency & Production',
-    formulaBn: 'Loom Eff% = Actual / Target × 100  •  Production (m/day) = (PPM × 60 × Hrs × Eff%) / PPI × 0.0254',
-    formulaEn: 'Loom Eff% = Actual / Target × 100  •  Production (m/day) = (PPM × 60 × Hrs × Eff%) / PPI × 0.0254',
+    formulaBn: 'Loom Eff% = Actual / Target × 100  •  Production (m/day) = (PPM × 60 × Hrs × Eff%) / PPI × 0.0254  •  Picks/min ≤ Loom RPM',
+    formulaEn: 'Loom Eff% = Actual / Target × 100  •  Production (m/day) = (PPM × 60 × Hrs × Eff%) / PPI × 0.0254  •  Picks/min ≤ Loom RPM',
     hasMainResult: false,
     inputs: const [
       CalcInput(key: 'actual', labelBn: 'প্রকৃত প্রডাকশন', labelEn: 'Actual Production', defaultValue: 90),
@@ -417,14 +422,26 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
       CalcInput(key: 'rpm', labelBn: 'লুম RPM', labelEn: 'Loom RPM', defaultValue: 220),
     ],
-    compute: (v, _) => [
-      r('লুম এফিশিয়েন্সি (%)', 'Loom Efficiency (%)',
-          WeavingFormulas.loomEfficiency(v['actual']!, v['target']!), '%'),
-      r('প্রডাকশন (মিটার/দিন)', 'Production (m/day)',
-          WeavingFormulas.productionMeterDay(v['ppm']!, v['hours']!, v['actual']! / v['target']! * 100, v['ppi']!), 'm'),
-      r('পিকস/মিনিট', 'Picks/min',
-          WeavingFormulas.picksPerMinute(v['rpm']!, v['actual']! / v['target']! * 100)),
-    ],
+    compute: (v, _) {
+      final eff = WeavingFormulas.loomEfficiency(v['actual']!, v['target']!);
+      final results = [
+        r('লুম এফিশিয়েন্সি (%)', 'Loom Efficiency (%)', eff, '%'),
+        r('প্রডাকশন (মিটার/দিন)', 'Production (m/day)',
+            WeavingFormulas.productionMeterDay(v['ppm']!, v['hours']!, eff, v['ppi']!), 'm'),
+        r('পিকস/মিনিট', 'Picks/min',
+            WeavingFormulas.picksPerMinute(v['rpm']!, eff)),
+      ];
+      // Bug 11 fix: efficiency over 100% (actual beat target) must not
+      // pass silently — picks/min is capped at the loom RPM (see
+      // picksPerMinute), so say so on the page. Production is left
+      // as computed: it is the PPM x efficiency derivation, not a
+      // second picks/min claim.
+      if (eff > 100) {
+        results.add(rt('সতর্কতা', 'Warning',
+            'Efficiency over 100% — picks/min capped at loom RPM'));
+      }
+      return results;
+    },
   ),
 
   CalcDef(
@@ -704,19 +721,24 @@ final List<CalcDef> allCalculators = [
   CalcDef(
     id: 'dy-liquor', category: 'dyeing',
     titleBn: 'লিকার রেশিও ও লবণ', titleEn: 'Liquor Ratio & Salt',
-    formulaBn: 'LR = Water (L) / Fabric (kg)  •  Water = Fabric × LR  •  Salt (g) = Water (L) × 40–120 (শেড অনুযায়ী)',
-    formulaEn: 'LR = Water (L) / Fabric (kg)  •  Water = Fabric × LR  •  Salt (g) = Water (L) × 40–120 (by shade)',
-    formulaNoteBn: 'লিকার রেশিও: প্রতি কেজি কাপড়ে কত লিটার পানি; লবণ শেড অনুযায়ী প্রতি লিটারে ৪০–১২০ গ্রাম',
-    formulaNoteEn: 'Liquor ratio: litres of water per kg of fabric; salt is 40–120 g per litre by shade',
+    formulaBn: 'LR = Water (L) / Fabric (kg)  •  Water Required = Fabric × Target LR  •  Salt (g) = Water (L) × 40–120 (শেড অনুযায়ী)',
+    formulaEn: 'LR = Water (L) / Fabric (kg)  •  Water Required = Fabric × Target LR  •  Salt (g) = Water (L) × 40–120 (by shade)',
+    formulaNoteBn: 'লিকার রেশিও: প্রতি কেজি কাপড়ে কত লিটার পানি; লবণ শেড অনুযায়ী প্রতি লিটারে ৪০–১২০ গ্রাম; টার্গেট LR দিলে ওই ব্যাচে কত পানি লাগবে তা বের হয়',
+    formulaNoteEn: 'Liquor ratio: litres of water per kg of fabric; salt is 40–120 g per litre by shade; set a target LR to see how much water a batch needs',
     inputs: const [
       CalcInput(key: 'water', labelBn: 'পানি', labelEn: 'Water', unit: 'L', defaultValue: 1000),
       CalcInput(key: 'fabric', labelBn: 'কাপড়', labelEn: 'Fabric', unit: 'kg', defaultValue: 100),
+      // Bug 3 fix: a TARGET liquor ratio, so Water Required is a real
+      // computed value (fabric x target LR) instead of echoing the
+      // Water input (fabric x water/fabric = water). Default 1:8, a
+      // standard jet-dyeing ratio.
+      CalcInput(key: 'targetLr', labelBn: 'টার্গেট লিকার রেশিও', labelEn: 'Target Liquor Ratio', defaultValue: 8),
       CalcInput(key: 'shade', labelBn: 'শেড', labelEn: 'Shade', unit: '%', defaultValue: 1.5),
     ],
     compute: (v, _) => [
       r('লিকার রেশিও', 'Liquor Ratio', DyeingFormulas.liquorRatio(v['water']!, v['fabric']!), ':1'),
       r('পানি লাগবে (লিটার)', 'Water Required (L)',
-          DyeingFormulas.waterLiters(v['fabric']!, DyeingFormulas.liquorRatio(v['water']!, v['fabric']!)), 'L'),
+          DyeingFormulas.waterLiters(v['fabric']!, v['targetLr'] ?? 8.0), 'L'),
       r('লবণ ডোজ (গ্রাম)', 'Salt Dosage (g)', DyeingFormulas.saltDosage(v['water']!, v['shade']!), 'g'),
     ],
   ),
@@ -745,20 +767,28 @@ final List<CalcDef> allCalculators = [
   CalcDef(
     id: 'dy-recipe', category: 'dyeing',
     titleBn: 'রেসিপি স্কেলিং ও ব্যাচ', titleEn: 'Recipe Scaling & Batch',
-    formulaBn: 'Dye (kg) = Fabric × OWF% / 100  •  New = Chemical × New Batch / Old Batch',
-    formulaEn: 'Dye (kg) = Fabric × OWF% / 100  •  New = Chemical × New Batch / Old Batch',
+    formulaBn: 'Dye (kg) = Fabric × OWF% / 100  •  New = Chemical × New Batch / Old Batch  •  Soda Ash (g) = Soda (g/L) × Fabric (kg) × LR',
+    formulaEn: 'Dye (kg) = Fabric × OWF% / 100  •  New = Chemical × New Batch / Old Batch  •  Soda Ash (g) = Soda (g/L) × Fabric (kg) × LR',
     inputs: const [
       CalcInput(key: 'owf', labelBn: 'ডাই OWF', labelEn: 'Dye OWF', unit: '%', defaultValue: 2),
       CalcInput(key: 'fabric', labelBn: 'কাপড়', labelEn: 'Fabric', unit: 'kg', defaultValue: 100),
       CalcInput(key: 'chem', labelBn: 'কেমিক্যাল', labelEn: 'Chemical', unit: 'g', defaultValue: 500),
       CalcInput(key: 'oldBatch', labelBn: 'পুরনো ব্যাচ', labelEn: 'Old Batch', unit: 'kg', defaultValue: 100),
       CalcInput(key: 'newBatch', labelBn: 'নতুন ব্যাচ', labelEn: 'New Batch', unit: 'kg', defaultValue: 250),
+      // Bug 4 fix: soda ash gets its OWN dose — bath concentration in
+      // g/L (standard reactive-dyeing convention, 5-20 g/L by shade)
+      // plus the liquor ratio for the bath volume. The dye OWF% no
+      // longer drives soda ash. Defaults: LR 1:10, soda 15 g/L
+      // (medium shade).
+      CalcInput(key: 'lr', labelBn: 'লিকার রেশিও', labelEn: 'Liquor Ratio', defaultValue: 10),
+      CalcInput(key: 'sodaGL', labelBn: 'সোডা অ্যাশ ডোজ', labelEn: 'Soda Ash Dose', unit: 'g/L', defaultValue: 15),
     ],
     compute: (v, _) => [
       r('ডাই লাগবে (কেজি)', 'Dye Required (kg)', DyeingFormulas.dyeQuantityKg(v['owf']!, v['fabric']!), 'kg'),
       r('নতুন ব্যাচে কেমিক্যাল (গ্রাম)', 'Chemical for New Batch (g)',
           DyeingFormulas.recipeScaling(v['chem']!, v['oldBatch']!, v['newBatch']!), 'g'),
-      r('সোডা অ্যাশ (গ্রাম)', 'Soda Ash (g)', DyeingFormulas.sodaAshG(v['owf']!, v['fabric']!), 'g'),
+      r('সোডা অ্যাশ (গ্রাম)', 'Soda Ash (g)',
+          DyeingFormulas.sodaAshFromBath(v['sodaGL'] ?? 15.0, v['fabric']!, v['lr'] ?? 10.0), 'g'),
     ],
   ),
 

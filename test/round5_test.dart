@@ -142,8 +142,10 @@ void main() {
           if (input.unit.isNotEmpty) withUnit++;
         }
       }
-      // 204 of 302 inputs now carry a unit suffix (was 21).
-      expect(withUnit, 204);
+      // 205 of 305 inputs now carry a unit suffix (was 204 of 302;
+      // step-2 fix added the dy-recipe soda-ash dose input with g/L,
+      // plus two unitless ratio inputs).
+      expect(withUnit, 205);
     });
 
     test('Roll Length follows the rule; notes stay in the label', () {

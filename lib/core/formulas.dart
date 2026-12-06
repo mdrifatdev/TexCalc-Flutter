@@ -89,11 +89,21 @@ class SpinningFormulas {
   // Traveller speed (Bracker short-staple manual, Rieter):
   // v (m/s) = pi x ring diameter (mm) x spindle rpm / 60000.
   // The traveller runs slightly slower than the spindle, so this is its
-  // upper figure. Steel travellers are limited to ~35-45 m/s; above
-  // ~45 m/s wear and end-breaks rise sharply.
+  // upper figure.
+  // SINGLE LIMIT (bug 10 fix): 45 m/s, used for BOTH the verdict and
+  // Max RPM, so a speed the verdict calls Safe can never sit above the
+  // Max RPM the page shows. Standard references quote a 35-45 m/s band:
+  // ~40 m/s is the planning ceiling for steel travellers (above it,
+  // friction heat burns the traveller / yarn), 45 m/s is the ceiling
+  // for nylon/PU travellers. 45 m/s is the top of the band and the
+  // value the verdict already used; a future step could add a
+  // traveller-type choice instead of one limit.
+  // (textiletuts.com ring-frame components; textileschool.com
+  // traveller-limit calculator, default max 40 m/s for steel.)
   // Worked check: 42 mm ring at 18,000 rpm -> 39.58 m/s (Bracker/Rieter
-  // tables quote 39.6 m/s); at a 40 m/s planning limit the same ring
-  // allows at most 18,189 rpm.
+  // tables quote 39.6 m/s); maxSpindleRpm(42, 40) = 18,189 rpm,
+  // maxSpindleRpm(42, 45) = 20,463 rpm.
+  static const double travelerSpeedLimitMs = 45;
   static double travelerSpeedMs(double spindleRpm, double ringDiaMm) =>
       math.pi * ringDiaMm * spindleRpm / 60000;
   static double travelerSpeedMMin(double spindleRpm, double ringDiaMm) =>
@@ -181,7 +191,11 @@ class WeavingFormulas {
       (ppm * 60 * hours * (efficiency / 100) / ppi) * 0.0254;
   static double warpBeamCount(double totalEnds, double creelCapacity) =>
       (totalEnds / creelCapacity).ceilToDouble();
-  static double picksPerMinute(double rpmSpeed, double efficiency) => rpmSpeed * (efficiency / 100);
+  // A loom cannot pick faster than its own RPM: cap picks/min at the
+  // loom speed (bug 11 fix). Efficiency over 100% (actual beat target)
+  // used to pass straight through, e.g. 220 rpm x 110% = 242 picks/min.
+  static double picksPerMinute(double rpmSpeed, double efficiency) =>
+      math.min(rpmSpeed * (efficiency / 100), rpmSpeed);
 
   // Fabric weight conversions and roll length.
   static double ozPerSqYard(double gsm) => gsm / 33.906;
@@ -324,6 +338,19 @@ class DyeingFormulas {
   static double washingEfficiency(double initialConc, double finalConc) =>
       ((initialConc - finalConc) / initialConc) * 100;
 
+  // Soda ash is dosed by BATH CONCENTRATION (g/L), not as % owf of the
+  // dye (bug 4 fix). Standard reactive-dyeing tables quote 5-20 g/L
+  // rising with shade depth (Clariant Drimaren HF/CL 5 -> 20 g/L;
+  // Ankit Reactive ME 10-20 g/L; typical starting points 8 g/L pale
+  // to 20 g/L deep). Soda (g) = dose (g/L) x bath volume (L),
+  // bath volume = fabric (kg) x liquor ratio. No human textile
+  // teacher / dyeing worker was available to consult; published
+  // references above are the verification route.
+  static double sodaAshFromBath(double sodaGL, double fabricKg, double lr) =>
+      sodaGL * fabricKg * lr;
+  // Retained as a generic %owf -> grams conversion (formulas_test pins
+  // sodaAshG(2, 100) = 2000 g). The recipe page no longer doses soda
+  // ash from the dye OWF% — see sodaAshFromBath above.
   static double sodaAshG(double pct, double fabricKg) => (pct * fabricKg * 1000) / 100;
   static double owfPercent(double dyeWeightG, double fabricKg) => (dyeWeightG / (fabricKg * 1000)) * 100;
   static double recipeScaling(double chemical, double oldBatch, double newBatch) =>

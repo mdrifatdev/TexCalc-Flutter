@@ -152,7 +152,17 @@ class HistoryNotifier extends Notifier<List<HistoryEntry>> {
     if (raw == null) return;
     try {
       final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
-      state = list.map(HistoryEntry.fromJson).toList();
+      // Bug 7: one corrupt entry must not wipe the whole history —
+      // skip the bad entries and keep the good ones.
+      final entries = <HistoryEntry>[];
+      for (final item in list) {
+        try {
+          entries.add(HistoryEntry.fromJson(item));
+        } catch (_) {
+          // Skip this entry; the rest still load.
+        }
+      }
+      state = entries;
     } catch (_) {
       state = [];
     }

@@ -72,6 +72,11 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   String? _lastSavedInputsKey;
   bool _userEdited = false;
 
+  /// True while Reset is restoring the defaults, so the controller
+  /// listeners (which fire on programmatic text changes) do not mark
+  /// the page edited and arm the debounced auto-save (bug 5).
+  bool _resetting = false;
+
   /// The formula card, so the ⋮ menu ("সূত্র দেখুন") can expand it and
   /// scroll it into view.
   final _formulaKey = GlobalKey<FormulaBoxState>();
@@ -219,7 +224,9 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     // A controller listener firing means the user typed, cleared, reset
     // or example-filled a field — the page is now "edited", which is
     // what gates the debounced auto-save (defaults alone never save).
-    _userEdited = true;
+    // Except during Reset: restoring defaults is not a user edit, so
+    // the listener must not arm the auto-save (bug 5).
+    if (!_resetting) _userEdited = true;
     _liveTimer?.cancel();
     _liveTimer = Timer(const Duration(milliseconds: 250), _runLive);
   }
@@ -663,6 +670,14 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                   const SizedBox(width: 12),
                   OutlinedButton(
                     onPressed: () {
+                      // Reset restores the defaults — not a calculation —
+                      // so it must not mark the page edited or trigger
+                      // the debounced auto-save (bug 5): suppress the
+                      // listener's edited-mark, cancel any pending save,
+                      // and clear the edited flag before recomputing.
+                      _resetting = true;
+                      _autoSaveTimer?.cancel();
+                      _userEdited = false;
                       setState(() {
                         _results = null;
                         for (final input in def.inputs) {
@@ -675,6 +690,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                       // Resetting the texts fires the live listeners, but
                       // recompute immediately so defaults show at once.
                       _runLive();
+                      _resetting = false;
                     },
                     child: Text(tr('reset', isBn)),
                   ),
@@ -1363,8 +1379,11 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   }
 
   /// Restores the defaults (lot 1000, AQL 2.5, G2) and recomputes.
+  /// Reset is not a calculation (bug 5): it must not mark the page
+  /// edited or trigger the debounced auto-save of the defaults.
   void _reset() {
-    _userEdited = true;
+    _autoSaveTimer?.cancel();
+    _userEdited = false;
     setState(() {
       _lot.text = '1000';
       _defects.text = '0';

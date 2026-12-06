@@ -614,7 +614,7 @@ void main() {
 
     testWidgets('pinned bar: save + reset fit', (tester) async {
       await pumpCalcResponsive(tester, 'wv-gsm', size: const Size(320, 640));
-      expect(find.text('ইতিহাসে সংরক্ষণ করুন'), findsOneWidget);
+      expect(find.text('সংরক্ষণ করুন'), findsOneWidget);
       expect(find.text('রিসেট'), findsOneWidget);
       expectNoOverflow(tester, 'pinned bar 320dp');
     });

@@ -104,7 +104,7 @@ void main() {
         'rpm': 220,
       }, {});
       // Eff = 90/100×100 = 90%.
-      expect(results[0].labelEn, 'Loom Efficiency (%)');
+      expect(results[0].labelEn, 'Loom Efficiency');
       expect(results[0].value, '90');
       expect(results[0].unit, '%');
       // Production = (200×60×24×0.90)/80×0.0254 = 82.296 → 82.3.
@@ -182,7 +182,7 @@ void main() {
     testWidgets('generic page: Save is Expanded, Reset is not',
         (tester) async {
       await pumpCalc(tester, 'wv-efficiency');
-      final saveBtn = buttonFor('ইতিহাসে সংরক্ষণ করুন');
+      final saveBtn = buttonFor('সংরক্ষণ করুন');
       expect(find.ancestor(of: saveBtn, matching: find.byType(Expanded)),
           findsOneWidget);
       final resetBtn = buttonFor('রিসেট');
@@ -198,7 +198,7 @@ void main() {
     testWidgets('count converter: Save is Expanded, Reset is not',
         (tester) async {
       await pumpCalc(tester, 'sp-count');
-      final saveBtn = buttonFor('ইতিহাসে সংরক্ষণ করুন');
+      final saveBtn = buttonFor('সংরক্ষণ করুন');
       expect(find.ancestor(of: saveBtn, matching: find.byType(Expanded)),
           findsOneWidget);
       expect(
@@ -215,12 +215,12 @@ void main() {
       // 800x600 — scroll it into view first, or the row is not built
       // at all (ListView builds lazily).
       await tester.dragUntilVisible(
-        find.text('ইতিহাসে সংরক্ষণ করুন'),
+        find.text('সংরক্ষণ করুন'),
         find.byType(ListView),
         const Offset(0, -400),
       );
       await tester.pumpAndSettle();
-      final saveBtn = buttonFor('ইতিহাসে সংরক্ষণ করুন');
+      final saveBtn = buttonFor('সংরক্ষণ করুন');
       expect(find.ancestor(of: saveBtn, matching: find.byType(Expanded)),
           findsOneWidget);
       expect(
@@ -237,7 +237,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await pumpCalc(tester, 'wv-efficiency', textScale: 2.0);
-      expect(find.text('ইতিহাসে সংরক্ষণ করুন'), findsOneWidget);
+      expect(find.text('সংরক্ষণ করুন'), findsOneWidget);
       expect(find.text('রিসেট'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -332,7 +332,7 @@ void main() {
             await pumpCalc(tester, 'wv-efficiency');
           }
           final saveTop =
-              tester.getRect(find.text('ইতিহাসে সংরক্ষণ করুন')).top;
+              tester.getRect(find.text('সংরক্ষণ করুন')).top;
           // Last input field (the one the user saw half-cut).
           await tester.dragUntilVisible(
             find.text('লুম RPM'),

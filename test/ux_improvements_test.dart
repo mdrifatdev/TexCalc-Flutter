@@ -257,7 +257,8 @@ void main() {
 
     testWidgets('divide by zero shows a clear Bangla error', (tester) async {
       // sp-quality: waste = (input − output) / input — input 0 divides
-      // by zero, so the result is '—' and the error must show.
+      // by zero. Zero is now a SPECIFIC inline error (field + result
+      // area), not the old generic not-computable message.
       await pumpCalc(tester, 'sp-quality');
       expect(find.byType(ResultCard), findsOneWidget);
       final fields = find.byType(TextField);
@@ -265,8 +266,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
       expect(find.byType(ResultCard), findsNothing);
-      expect(find.text('এই মান দিয়ে হিসাব করা যাবে না — ০ দিয়ে ভাগ বা ভুল মান দেখুন'),
-          findsOneWidget);
+      expect(find.text('০ দেওয়া যাবে না — ধনাত্মক সংখ্যা দিন'),
+          findsWidgets);
     });
 
     testWidgets('half-typed number shows the Bangla invalid message',
@@ -276,8 +277,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
       expect(find.byType(ResultCard), findsNothing);
-      expect(find.text('সঠিক সংখ্যা লিখুন — ইনপুটে শুধু সংখ্যা দিন'),
-          findsOneWidget);
+      // Specific message now (under the field + in place of the card),
+      // not the old generic "সঠিক সংখ্যা লিখুন".
+      expect(find.text('শুধু সংখ্যা লিখুন — অক্ষর বা চিহ্ন নয়'),
+          findsWidgets);
     });
 
     testWidgets('report-error link is on every calculator page',

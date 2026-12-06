@@ -658,6 +658,9 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
             _queryController.clear();
             setState(() => _query = '');
           },
+          onSubmitted: (q) => ref
+              .read(recentSearchesProvider.notifier)
+              .add(q, ref.read(sharedPrefsProvider)),
         ),
         if (_filterCategory != null)
           _activeFilterChip(
@@ -681,7 +684,8 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
             Text('${searchResults.length} ${tr('calculators', isBn)}',
                 style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: ExpressiveSpacing.sm),
-            for (final c in searchResults) _calcTile(context, ref, c, isBn),
+            for (final c in searchResults)
+              _calcTile(context, ref, c, isBn, showDesc: true),
           ],
         ],
         if (!showResults) ...[
@@ -908,12 +912,16 @@ Widget _searchField({
   required VoidCallback onFilterTap,
   required VoidCallback onClearQuery,
   FocusNode? focusNode,
+  // UX Phase 1, item 5: keyboard submit records the query as a recent
+  // search (local only).
+  void Function(String)? onSubmitted,
 }) {
   return TextField(
     key: fieldKey,
     controller: controller,
     focusNode: focusNode,
     onChanged: onQuery,
+    onSubmitted: onSubmitted,
     style: const TextStyle(fontSize: 16),
     decoration: InputDecoration(
       hintText: tr('searchHint', isBn),
@@ -1226,6 +1234,9 @@ class _SearchTabState extends ConsumerState<_SearchTab> {
             _queryController.clear();
             setState(() => _query = '');
           },
+          onSubmitted: (q) => ref
+              .read(recentSearchesProvider.notifier)
+              .add(q, ref.read(sharedPrefsProvider)),
         ),
         if (_filterCategory != null)
           _activeFilterChip(
@@ -1235,13 +1246,47 @@ class _SearchTabState extends ConsumerState<_SearchTab> {
             onClear: () => setState(() => _filterCategory = null),
           ),
         const SizedBox(height: 24),
-        if (!showResults)
+        if (!showResults) ...[
+          // UX Phase 1, item 5: recent searches (local only) as chips
+          // while the field is empty, so a repeat search is one tap.
+          if (ref.watch(recentSearchesProvider).isNotEmpty) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(tr('recentSearches', isBn),
+                      style: Theme.of(context).textTheme.titleSmall),
+                ),
+                TextButton(
+                  onPressed: () => ref
+                      .read(recentSearchesProvider.notifier)
+                      .clear(ref.read(sharedPrefsProvider)),
+                  child: Text(tr('clear', isBn)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final q in ref.watch(recentSearchesProvider))
+                  ActionChip(
+                    label: Text(q),
+                    onPressed: () {
+                      _queryController.text = q;
+                      setState(() => _query = q);
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+          ],
           EmptyState(
             icon: Icons.search,
             title: tr('search', isBn),
             subtitle: tr('searchStart', isBn),
-          )
-        else if (searchResults.isEmpty)
+          ),
+        ] else if (searchResults.isEmpty)
           EmptyState(
             icon: Icons.search_off,
             title: tr('noResults', isBn),
@@ -1251,7 +1296,8 @@ class _SearchTabState extends ConsumerState<_SearchTab> {
           Text('${searchResults.length} ${tr('calculators', isBn)}',
               style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 16),
-          for (final c in searchResults) _calcTile(context, ref, c, isBn),
+          for (final c in searchResults)
+            _calcTile(context, ref, c, isBn, showDesc: true),
         ],
       ],
     );
@@ -1380,8 +1426,11 @@ Widget _sectionTitle(BuildContext context, String title,
             ),
     );
 
-Widget _calcTile(BuildContext context, WidgetRef ref, CalcDef c, bool isBn) {
+Widget _calcTile(BuildContext context, WidgetRef ref, CalcDef c, bool isBn,
+    {bool showDesc = false}) {
   final isFav = ref.watch(favoritesProvider).contains(c.id);
+  final cat =
+      categories.firstWhere((k) => k.id == c.category, orElse: () => categories.first);
   return PressableScale(
     child: Card(
       elevation: 0,
@@ -1397,8 +1446,14 @@ Widget _calcTile(BuildContext context, WidgetRef ref, CalcDef c, bool isBn) {
           child: Text(c.title(isBn),
               style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
-        subtitle:
-            Text(categories.firstWhere((k) => k.id == c.category).title(isBn)),
+        // UX Phase 1, item 5: search results show the category name
+        // AND its short description, so the user can tell similar
+        // calculators apart before tapping. Other lists (Popular,
+        // Favourites, category rows) keep the plain category name.
+        subtitle: showDesc
+            ? Text('${cat.title(isBn)} • ${cat.desc(isBn)}',
+                maxLines: 2, overflow: TextOverflow.ellipsis)
+            : Text(cat.title(isBn)),
         // Favourite star (round 4): the shared FavoriteStarButton —
         // outline when unfavourited, filled cobalt when favourited.
         trailing: FavoriteStarButton(

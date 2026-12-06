@@ -34,7 +34,7 @@ void main() {
       expect(find.text('3600'), findsOneWidget);
       // The save button is still there — now blue and labelled as
       // saving to history (results are live, so that is its job).
-      expect(find.text('ইতিহাসে সংরক্ষণ করুন'), findsOneWidget);
+      expect(find.text('সংরক্ষণ করুন'), findsOneWidget);
     });
 
     testWidgets('typing a new input updates results live', (tester) async {

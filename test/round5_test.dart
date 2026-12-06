@@ -194,7 +194,7 @@ void main() {
       // The pinned bar's top is the save button's top minus its 12dp
       // bar padding; the last list item must end above it.
       final saveTop =
-          tester.getRect(find.text('ইতিহাসে সংরক্ষণ করুন')).top;
+          tester.getRect(find.text('সংরক্ষণ করুন')).top;
       final relatedBottom =
           tester.getRect(find.text('সম্পর্কিত ক্যালকুলেটর')).bottom;
       expect(relatedBottom, lessThan(saveTop));

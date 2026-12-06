@@ -63,6 +63,7 @@ Future<void> main() async {
   await container.read(decimalsProvider.notifier).load(prefs);
   await container.read(favoritesProvider.notifier).load(prefs);
   await container.read(historyProvider.notifier).load(prefs);
+  await container.read(recentSearchesProvider.notifier).load(prefs);
 
   runApp(UncontrolledProviderScope(
     container: container,

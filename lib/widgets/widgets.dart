@@ -872,6 +872,7 @@ class ResultCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (var i = 0; i < results.length; i++) ...[
                   Padding(
@@ -945,6 +946,16 @@ class ResultCard extends StatelessWidget {
                   ),
                   if (i < results.length - 1) const Divider(height: 1),
                 ],
+                // UX Phase 1, item 4: the primary result is the biggest
+                // number (first row, headline size above); the caption
+                // says what the numbers are — live values for the
+                // inputs currently on screen.
+                const SizedBox(height: 8),
+                Text(
+                  tr('basedOnInputs', isBn),
+                  style: TextStyle(
+                      fontSize: 12, color: Theme.of(context).hintColor),
+                ),
               ],
             ),
           ),
@@ -964,6 +975,7 @@ class NumField extends StatelessWidget {
     this.isComputed = false,
     this.onCopy,
     this.isBn = false,
+    this.errorText,
   });
   final String label;
   final TextEditingController controller;
@@ -980,6 +992,11 @@ class NumField extends StatelessWidget {
   /// be copied straight from the field itself.
   final VoidCallback? onCopy;
   final bool isBn;
+
+  /// UX Phase 1, item 2: the field's SPECIFIC inline error, shown
+  /// under the field by the standard InputDecoration (never only the
+  /// generic "সঠিক সংখ্যা লিখুন"). Null means no error.
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -1007,6 +1024,7 @@ class NumField extends StatelessWidget {
             fontWeight: FontWeight.w600,
             color: scheme.onSurface,
           ),
+          errorText: errorText,
           fillColor: isComputed
               ? scheme.primary.withValues(alpha: 0.10)
               : null,

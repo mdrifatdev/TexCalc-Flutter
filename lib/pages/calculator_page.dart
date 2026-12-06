@@ -55,11 +55,24 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   final Map<String, TextEditingController> _controllers = {};
   List<CalcResult>? _results;
 
-  /// Which invalid-input error to show, if any: 'invalidInput' (a field
-  /// has text but is not a number) or 'notComputable' (every field parses
-  /// but the formula cannot produce a value — e.g. divide by zero).
+  /// Which invalid-input error to show, if any: 'fieldError' (a field
+  /// fails its per-type rule — see [_fieldError] for the specific
+  /// reason) or 'notComputable' (every field parses but the formula
+  /// cannot produce a value — e.g. divide by zero).
   /// Null while the user is still typing (missing inputs show the hint).
   String? _errorKey;
+
+  /// The SPECIFIC first field error (UX Phase 1, item 2): the reason
+  /// and the field kind, so the page can show the exact message under
+  /// the field AND in place of the result card — never only the
+  /// generic "সঠিক সংখ্যা লিখুন".
+  ({InvalidReason reason, FieldKind kind})? _fieldError;
+
+  /// Inline save confirmation (UX Phase 1, item 3): after a manual
+  /// save the Save button itself briefly reads "✓ Saved" instead of
+  /// only flashing a snackbar.
+  bool _justSaved = false;
+  Timer? _savedTimer;
   // Live auto-calculation: every keystroke (or clear) schedules a
   // debounced recompute so results appear as the user types.
   Timer? _liveTimer;
@@ -162,15 +175,41 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   }
 
   /// Expands the formula card and scrolls it into view (⋮ menu item).
+  ///
+  /// The card is last in a lazy ListView: on a tall page it may not be
+  /// built yet, so its GlobalKey has no state and a plain expand was a
+  /// silent no-op (the v1.0.32 result-card caption pushed it below the
+  /// fold on sp-strength). Scroll to the end first so it builds, then
+  /// expand and bring it into view.
   void _showFormula() {
+    if (_formulaKey.currentState == null && _scrollController.hasClients) {
+      // Scroll first; expand + reveal once the scroll finishes and the
+      // card has been built (chained, so no BuildContext is ever held
+      // across an async gap — see _expandAndReveal).
+      _scrollController
+          .animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          )
+          .then((_) {
+        if (mounted) _expandAndReveal();
+      });
+      return;
+    }
+    _expandAndReveal();
+  }
+
+  /// Expands the formula card and brings it into view. Split out of
+  /// _showFormula so the BuildContext is used synchronously (no await
+  /// before it in this scope).
+  void _expandAndReveal() {
     _formulaKey.currentState?.expand();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _formulaKey.currentContext;
-      if (ctx != null && mounted) {
-        Scrollable.ensureVisible(ctx,
-            duration: const Duration(milliseconds: 300), alignment: 0.0);
-      }
-    });
+    final ctx = _formulaKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx,
+          duration: const Duration(milliseconds: 300), alignment: 0.0);
+    }
   }
 
   @override
@@ -197,6 +236,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     _scrollController.dispose();
     _liveTimer?.cancel();
     _autoSaveTimer?.cancel();
+    _savedTimer?.cancel();
     for (final c in _controllers.values) {
       c.dispose();
     }
@@ -236,10 +276,12 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
   /// invalid input → results clear (the hint shows instead). Never
   /// touches history and never shows a snackbar — that stays the
   /// Calculate button's job, so typing does not spam history.
-  /// When every field has text but the values cannot be calculated
-  /// (a field is not a number, or the formula fails / divides by zero),
-  /// [_errorKey] is set so the page shows a clear Bangla message
-  /// instead of the hint.
+  /// When every field has text but the values cannot be calculated,
+  /// [_errorKey] is set so the page shows a clear message instead of
+  /// the hint — and [_fieldError] carries the SPECIFIC reason, so an
+  /// invalid input NEVER leaves a stale/previous result on screen
+  /// (UX Phase 1, item 1): the result area shows the validation
+  /// message instead.
   void _runLive() {
     final def = _liveDef;
     if (def == null || !mounted) return;
@@ -248,13 +290,48 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       for (final input in def.inputs) input.key: _controllerFor(input).text,
     };
     final results = tryCompute(def, raw);
-    final error = _errorFor(def, raw, results);
+    final fieldError = _firstFieldError(def, raw);
+    final error =
+        fieldError != null ? 'fieldError' : _errorFor(def, raw, results);
     if (!mounted) return;
     setState(() {
       _results = error == null ? results : null;
       _errorKey = error;
+      _fieldError = fieldError;
     });
     _scheduleAutoSave();
+  }
+
+  /// The first input that fails its per-type rule, or null when every
+  /// filled field is valid. Empty fields are "still typing", not errors.
+  ({InvalidReason reason, FieldKind kind})? _firstFieldError(
+      CalcDef def, Map<String, String> raw) {
+    for (final input in def.inputs) {
+      final kind = fieldKindFor(
+          key: input.key, unit: input.unit, labelEn: input.labelEn);
+      final reason = validateField(raw[input.key] ?? '', kind);
+      if (reason != null) return (reason: reason, kind: kind);
+    }
+    return null;
+  }
+
+  /// The SPECIFIC inline error text for one input, or null when the
+  /// field is empty (typing) or valid.
+  String? _fieldErrorText(CalcInput input, bool isBn) {
+    final kind = fieldKindFor(
+        key: input.key, unit: input.unit, labelEn: input.labelEn);
+    final reason = validateField(_controllerFor(input).text, kind);
+    return reason == null ? null : fieldErrorMessage(reason, kind, isBn);
+  }
+
+  /// Briefly shows the inline "Saved" state on the Save button
+  /// (UX Phase 1, item 3) instead of only a snackbar.
+  void _flashSaved() {
+    _savedTimer?.cancel();
+    setState(() => _justSaved = true);
+    _savedTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _justSaved = false);
+    });
   }
 
   /// 1 s after valid results stabilise, save them to history once —
@@ -276,14 +353,16 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
           input.key: _controllerFor(input).text,
       };
       if (_inputsKey(raw) == _lastSavedInputsKey) return;
-      _saveToHistory(def, ref.read(isBnProvider), quiet: true);
+      _saveToHistory(def, ref.read(isBnProvider));
     });
   }
 
-  /// Saves the current valid result to history. The manual blue button
-  /// and the debounced auto-save share this; the auto-save is [quiet]
-  /// (no snackbar). Records the saved inputs so the auto-save dedupes.
-  void _saveToHistory(CalcDef def, bool isBn, {bool quiet = false}) {
+  /// Saves the current valid result to history. The manual save button
+  /// and the debounced auto-save share this; the auto-save is silent
+  /// by design, and the manual button confirms inline ("Saved" on the
+  /// button itself — UX Phase 1, item 3) instead of a snackbar.
+  /// Records the saved inputs so the auto-save dedupes.
+  void _saveToHistory(CalcDef def, bool isBn) {
     if (_results == null) return;
     final prefs = ref.read(sharedPrefsProvider);
     final raw = {
@@ -304,26 +383,19 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
           prefs,
         );
     _lastSavedInputsKey = _inputsKey(raw);
-    if (!quiet && mounted) {
-      // Peak-end feedback: confirm the calculation was saved to history.
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('savedToHistory', isBn))),
-      );
-    }
   }
 
   /// Classifies an uncomputable state. Null means "fine or still typing":
   /// missing inputs are not an error — the user is mid-typing.
-  /// Bug 8: a negative physical quantity is an error, never a valid
-  /// result — the shared helper judges it, so every page agrees.
+  /// A field failing its per-type rule (wrong type, negative, zero,
+  /// fraction where a whole number is needed, over 100%) is 'fieldError'
+  /// — the specific message comes from [_fieldError], never the generic
+  /// "সঠিক সংখ্যা লিখুন".
   String? _errorFor(
       CalcDef def, Map<String, String> raw, List<CalcResult>? results) {
     if (raw.values.any((t) => t.trim().isEmpty)) return null;
-    if (raw.values.any((t) => double.tryParse(t.trim()) == null)) {
-      return 'invalidInput';
-    }
-    if (raw.values.any(isNegativeNumber)) {
-      return 'negativeInput';
+    if (_firstFieldError(def, raw) != null) {
+      return 'fieldError';
     }
     if (results == null || results.any((r) => r.value == '—')) {
       return 'notComputable';
@@ -342,14 +414,24 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     };
     setResultDecimals(ref.read(decimalsProvider));
     final results = tryCompute(def, raw);
-    final error = _errorFor(def, raw, results);
+    final fieldError = _firstFieldError(def, raw);
+    final error =
+        fieldError != null ? 'fieldError' : _errorFor(def, raw, results);
     if (results == null || error != null) {
-      // Invalid values: a clear Bangla message, not the generic hint.
-      // Missing values: point at the first one, as before.
+      // Invalid values: the SPECIFIC message (e.g. "Must be between
+      // 0 and 100%"), not the generic hint. Missing values: point at
+      // the first one, as before.
       if (error != null) {
-        setState(() => _errorKey = error);
+        setState(() {
+          _errorKey = error;
+          _fieldError = fieldError;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr(error, isBn))),
+          SnackBar(
+              content: Text(fieldError != null
+                  ? fieldErrorMessage(
+                      fieldError.reason, fieldError.kind, isBn)
+                  : tr(error, isBn))),
         );
         return;
       }
@@ -368,11 +450,12 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     setState(() {
       _results = results;
       _errorKey = null;
+      _fieldError = null;
     });
     // Results are live, so this button's real job is saving to history
-    // (its label says so now) — the debounced auto-save does the same
-    // silently when the user keeps typing.
+    // — confirmed inline on the button ("Saved"), not a snackbar.
     _saveToHistory(def, isBn);
+    _flashSaved();
   }
 
   /// Opens the system share sheet with the current calculation:
@@ -538,9 +621,11 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                     onShare: () => _shareResults(def, isBn),
                   ),
                 ] else if (_errorKey != null) ...[
-                  // Clear Bangla error (e.g. divide by zero) instead of
-                  // the generic hint — every field has text, but the
-                  // values cannot be calculated.
+                  // Clear error instead of the generic hint — every
+                  // field has text, but the values cannot be calculated.
+                  // A field-level failure shows its SPECIFIC message
+                  // here too (the same text sits under the field), so
+                  // the result area never shows a stale result.
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -549,7 +634,10 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          tr(_errorKey!, isBn),
+                          _fieldError != null
+                              ? fieldErrorMessage(_fieldError!.reason,
+                                  _fieldError!.kind, isBn)
+                              : tr(_errorKey!, isBn),
                           style: TextStyle(
                               color: scheme.error, fontSize: 13, height: 1.4),
                         ),
@@ -596,7 +684,13 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                       NumField(
                           label: def.inputs[i].label(isBn),
                           controller: _controllerFor(def.inputs[i]),
-                          unit: def.inputs[i].unit),
+                          unit: def.inputs[i].unit,
+                          // UX Phase 1, item 2: the SPECIFIC inline
+                          // error under the field (e.g. "Must be
+                          // between 0 and 100%"), never only the
+                          // generic "সঠিক সংখ্যা লিখুন".
+                          errorText:
+                              _fieldErrorText(def.inputs[i], isBn)),
                       if (i < def.inputs.length - 1)
                         const SizedBox(height: 12),
                     ],
@@ -631,15 +725,16 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
             ),
           ),
           // Thumb-zone action bar: pinned at the bottom, full width
-          // (mobile-app-ui-design skill). v1.0.30 (screenshot feedback,
-          // item 2): the manual save is the PRIMARY action again — an
-          // Expanded button, not the small right-shifted tonal button
-          // round 5 shrank it to (on wide phones the Flexible button
-          // left a dead gap before Reset, and the long Bangla label
-          // scaled down inside the narrow button). Reset stays a small
-          // outlined button on the right. Landscape + keyboard: the
-          // bar compacts (6dp padding) so the input list keeps some
-          // room (see _compactKeyboardChrome).
+          // (mobile-app-ui-design skill). UX Phase 1, item 3: the manual
+          // save is the PRIMARY action — a filled button labelled
+          // "Save Result" (short Bn "সংরক্ষণ করুন": the long
+          // "ইতিহাসে সংরক্ষণ করুন" scaled to ~7px at 360dp). After a
+          // save the button itself briefly reads "Saved" (inline
+          // confirmation) instead of only a snackbar. Reset stays a
+          // small OUTLINED button on the right — visually separate from
+          // Save, never primary. Landscape + keyboard: the bar compacts
+          // (6dp padding) so the input list keeps some room (see
+          // _compactKeyboardChrome).
           Container(
             padding: _compactKeyboardChrome(context)
                 ? const EdgeInsets.fromLTRB(16, 6, 16, 6)
@@ -654,9 +749,11 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                 children: [
                   Expanded(
                     child: PressableScale(
-                      child: FilledButton.tonalIcon(
+                      child: FilledButton.icon(
                         onPressed: () => _calculate(def, isBn),
-                        icon: const Icon(Icons.history, size: 18),
+                        icon: Icon(
+                            _justSaved ? Icons.check : Icons.history,
+                            size: 18),
                         // Narrower horizontal padding than the theme's
                         // 24dp: at 2.0x the Bangla label is ~640dp wide
                         // intrinsically and the button's inner Row
@@ -670,7 +767,9 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
                         ),
                         label: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(tr('saveToHistory', isBn))),
+                            child: Text(tr(
+                                _justSaved ? 'savedResult' : 'saveResult',
+                                isBn))),
                       ),
                     ),
                   ),
@@ -737,26 +836,75 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
   /// mid-typing ('-', '.', '-.') or the field is empty.
   String? _errorKey;
 
+  /// The SPECIFIC reason for [_errorKey] (UX Phase 1, item 2), so the
+  /// message under the fields is exact — "Enter numbers only" /
+  /// "Zero is not allowed" — instead of the generic text.
+  InvalidReason? _fieldReason;
+
   // Debounced auto-save to history (same pattern as the generic page):
   // 1 s after valid values stabilise, save once, deduped by input set.
   Timer? _autoSaveTimer;
   String? _lastSavedInputsKey;
   bool _userEdited = false;
 
+  /// Inline save confirmation (UX Phase 1, item 3): the Save button
+  /// itself briefly reads "Saved" after a manual save.
+  bool _justSaved = false;
+  Timer? _savedTimer;
+
+  /// Briefly shows the inline "Saved" state on the Save button.
+  void _flashSaved() {
+    _savedTimer?.cancel();
+    setState(() => _justSaved = true);
+    _savedTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _justSaved = false);
+    });
+  }
+
   /// The formula card, so the ⋮ menu ("সূত্র দেখুন") can expand it and
   /// scroll it into view.
   final _formulaKey = GlobalKey<FormulaBoxState>();
+  /// Scroll controller for this page's ListView — _showFormula
+  /// scrolls to the end so the lazy-built formula card exists
+  /// before expanding it.
+  final _scrollController = ScrollController();
 
   /// Expands the formula card and scrolls it into view (⋮ menu item).
+  ///
+  /// The card is last in a lazy ListView: on a tall page it may not be
+  /// built yet, so its GlobalKey has no state and a plain expand was a
+  /// silent no-op (the v1.0.32 result-card caption pushed it below the
+  /// fold on sp-strength). Scroll to the end first so it builds, then
+  /// expand and bring it into view.
   void _showFormula() {
+    if (_formulaKey.currentState == null && _scrollController.hasClients) {
+      // Scroll first; expand + reveal once the scroll finishes and the
+      // card has been built (chained, so no BuildContext is ever held
+      // across an async gap — see _expandAndReveal).
+      _scrollController
+          .animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          )
+          .then((_) {
+        if (mounted) _expandAndReveal();
+      });
+      return;
+    }
+    _expandAndReveal();
+  }
+
+  /// Expands the formula card and brings it into view. Split out of
+  /// _showFormula so the BuildContext is used synchronously (no await
+  /// before it in this scope).
+  void _expandAndReveal() {
     _formulaKey.currentState?.expand();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _formulaKey.currentContext;
-      if (ctx != null && mounted) {
-        Scrollable.ensureVisible(ctx,
-            duration: const Duration(milliseconds: 300), alignment: 0.0);
-      }
-    });
+    final ctx = _formulaKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx,
+          duration: const Duration(milliseconds: 300), alignment: 0.0);
+    }
   }
 
   /// Shares the four converted values (used by the ⋮ menu and by the
@@ -814,10 +962,12 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
   @override
   void dispose() {
     _autoSaveTimer?.cancel();
+    _savedTimer?.cancel();
     _ne.dispose();
     _tex.dispose();
     _denier.dispose();
     _nm.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -863,10 +1013,13 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
       _clearOthers(from);
     } else if (value == null) {
       error = 'invalidInput';
+      _fieldReason = InvalidReason.notANumber;
       _clearOthers(from);
     } else if (value <= 0) {
-      // 0 or negative: a clear Bangla message, never a crash.
+      // 0 or negative: a clear message, never a crash.
       error = 'nonPositive';
+      _fieldReason =
+          value == 0 ? InvalidReason.zero : InvalidReason.negative;
       _clearOthers(from);
     } else {
       final all = SpinningFormulas.convertCount(value, from);
@@ -877,6 +1030,7 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
       if (from != 'Nm') _nm.text = formatDecimal(all['Nm']!);
     }
     _updating = false;
+    if (error == null) _fieldReason = null;
     if (error != _errorKey) {
       _errorKey = error;
       // initState computes synchronously before the first build, so it
@@ -932,6 +1086,7 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
     setState(() {
       _source = 'Ne';
       _errorKey = null;
+      _fieldReason = null;
       _ne.clear();
       _tex.clear();
       _denier.clear();
@@ -1033,6 +1188,7 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
         ],
       ),
       body: ListView(
+        controller: _scrollController,
         // Wide screens: the content caps at ~640dp and centres
         // (responsiveHPad) instead of stretching full-width.
         padding: EdgeInsets.fromLTRB(
@@ -1080,7 +1236,12 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    tr(_errorKey!, isBn),
+                    // UX Phase 1, item 2: the SPECIFIC message (e.g.
+                    // "Zero is not allowed"), not the generic text.
+                    _fieldReason != null
+                        ? fieldErrorMessage(_fieldReason!,
+                            FieldKind.positiveNumber, isBn)
+                        : tr(_errorKey!, isBn),
                     style: TextStyle(
                         color: scheme.error, fontSize: 13, height: 1.4),
                   ),
@@ -1089,22 +1250,20 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
             ),
           ],
           const SizedBox(height: 16),
-          // v1.0.30 (screenshot feedback, item 2): same bar as the
-          // generic page — Expanded Save is the primary action, Reset
-          // small on the right. (Round 5 had shrunk Save to a small
-          // secondary button here too.)
+          // UX Phase 1, item 3: same bar as the generic page — a filled
+          // "Save Result" is the primary action, Reset small on the
+          // right; the button itself briefly reads "Saved" after a save.
           Row(
             children: [
               Expanded(
                 child: PressableScale(
-                  child: FilledButton.tonalIcon(
+                  child: FilledButton.icon(
                     onPressed: () {
                       _saveHistory();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(tr('savedToHistory', isBn))),
-                      );
+                      _flashSaved();
                     },
-                    icon: const Icon(Icons.history, size: 18),
+                    icon: Icon(
+                        _justSaved ? Icons.check : Icons.history, size: 18),
                     // Narrower horizontal padding than the theme's 24dp:
                     // at 2.0x the Bangla label is ~640dp wide and the
                     // button's inner Row overflowed by 2px on 320dp
@@ -1115,7 +1274,9 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
                     ),
                     label: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(tr('saveToHistory', isBn))),
+                        child: Text(tr(
+                            _justSaved ? 'savedResult' : 'saveResult',
+                            isBn))),
                   ),
                 ),
               ),
@@ -1244,9 +1405,15 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   /// invalid-input message under it instead of silently clearing.
   bool _lotInvalid = false;
 
+  /// The SPECIFIC reason the lot is invalid (UX Phase 1, item 2):
+  /// not a number, negative, or a fraction — so the message under the
+  /// field is exact, never the generic "সঠিক সংখ্যা লিখুন".
+  InvalidReason? _lotReason;
+
   /// The lot parses but is below 2 — ISO 2859-1 has no sampling plan
-  /// for a lot of 1 (bug 12). The last valid result stays on screen
-  /// and this message explains why, instead of the card vanishing.
+  /// for a lot of 1 (bug 12). UX Phase 1, item 1: the stale result is
+  /// CLEARED and the lot-too-small message takes the result card's
+  /// place instead — an invalid input never shows a previous result.
   bool _lotTooSmall = false;
 
   /// Parsed "Defects Found" — null when empty or invalid. Bug 1: the
@@ -1265,20 +1432,64 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   String? _lastSavedInputsKey;
   bool _userEdited = false;
 
+  /// Inline save confirmation (UX Phase 1, item 3): the Save button
+  /// itself briefly reads "Saved" after a manual save.
+  bool _justSaved = false;
+  Timer? _savedTimer;
+
+  /// Briefly shows the inline "Saved" state on the Save button.
+  void _flashSaved() {
+    _savedTimer?.cancel();
+    setState(() => _justSaved = true);
+    _savedTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _justSaved = false);
+    });
+  }
+
   /// The formula card, so the ⋮ menu ("সূত্র দেখুন") can expand it and
   /// scroll it into view.
   final _formulaKey = GlobalKey<FormulaBoxState>();
+  /// Scroll controller for this page's ListView — _showFormula
+  /// scrolls to the end so the lazy-built formula card exists
+  /// before expanding it.
+  final _scrollController = ScrollController();
 
   /// Expands the formula card and scrolls it into view (⋮ menu item).
+  ///
+  /// The card is last in a lazy ListView: on a tall page it may not be
+  /// built yet, so its GlobalKey has no state and a plain expand was a
+  /// silent no-op (the v1.0.32 result-card caption pushed it below the
+  /// fold on sp-strength). Scroll to the end first so it builds, then
+  /// expand and bring it into view.
   void _showFormula() {
+    if (_formulaKey.currentState == null && _scrollController.hasClients) {
+      // Scroll first; expand + reveal once the scroll finishes and the
+      // card has been built (chained, so no BuildContext is ever held
+      // across an async gap — see _expandAndReveal).
+      _scrollController
+          .animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          )
+          .then((_) {
+        if (mounted) _expandAndReveal();
+      });
+      return;
+    }
+    _expandAndReveal();
+  }
+
+  /// Expands the formula card and brings it into view. Split out of
+  /// _showFormula so the BuildContext is used synchronously (no await
+  /// before it in this scope).
+  void _expandAndReveal() {
     _formulaKey.currentState?.expand();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _formulaKey.currentContext;
-      if (ctx != null && mounted) {
-        Scrollable.ensureVisible(ctx,
-            duration: const Duration(milliseconds: 300), alignment: 0.0);
-      }
-    });
+    final ctx = _formulaKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx,
+          duration: const Duration(milliseconds: 300), alignment: 0.0);
+    }
   }
 
   /// Shares the AQL result (used by the ⋮ menu and the result card).
@@ -1346,36 +1557,50 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   @override
   void dispose() {
     _autoSaveTimer?.cancel();
+    _savedTimer?.cancel();
     _lot.dispose();
     _defects.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
   /// Silent live recompute: no history, no snackbar — typing or changing
   /// a dropdown updates the sample/accept/reject numbers on the spot.
-  /// An unparseable lot size clears the result and flags the Bangla
+  /// An unparseable lot size clears the result and flags the specific
   /// invalid-input message instead of crashing. A "Defects Found" value
   /// that is not a non-negative integer (bug 1) flags the defects error
   /// and clears the parsed value, so no verdict is shown for it — the
   /// shared parseNonNegativeInt helper judges it, with the same
-  /// semantics as the step-1 fix. A lot below 2 (bug 12) keeps the
-  /// last valid result and flags the lot-too-small message instead of
-  /// silently clearing the card.
+  /// semantics as the step-1 fix. A lot below 2 (bug 12) CLEARS the
+  /// result (UX Phase 1, item 1): the previous sample must never stay
+  /// on screen as if it still applied — the lot-too-small message
+  /// takes the card's place.
   void _recompute() {
-    final lot = int.tryParse(_lot.text.trim());
+    final lotText = _lot.text.trim();
+    final lot = int.tryParse(lotText);
     final defects = parseNonNegativeInt(_defects.text.trim());
+    // The SPECIFIC lot error: not a number, negative, or a fraction.
+    InvalidReason? lotReason;
+    if (lotText.isNotEmpty && lot == null) {
+      final asDouble = double.tryParse(lotText);
+      lotReason = asDouble == null
+          ? InvalidReason.notANumber
+          : (asDouble < 0
+              ? InvalidReason.negative
+              : InvalidReason.notAnInteger);
+    }
     setState(() {
-      _lotInvalid = _lot.text.trim().isNotEmpty && lot == null;
+      _lotInvalid = lotText.isNotEmpty && lot == null;
+      _lotReason = lotReason;
       _lotTooSmall = lot != null && lot < 2;
       _defectsInvalid =
           _defects.text.trim().isNotEmpty && defects == null;
       _defectsParsed = defects;
-      if (lot == null) {
+      if (lot == null || lot < 2) {
         _result = null;
-      } else if (lot >= 2) {
+      } else {
         _result = getAqlResult(lot, _aql, _level);
       }
-      // lot < 2 but parseable: leave _result as the last valid result.
     });
     _scheduleAutoSave();
   }
@@ -1446,18 +1671,31 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   void _calculate(bool isBn) {
     _recompute();
     // Bug 12: a lot below 2 has no sampling plan — say so instead of
-    // saving the stale result the card still shows.
+    // saving anything (there is no result any more — the stale card
+    // is gone, UX Phase 1 item 1).
     if (_lotTooSmall) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr('lotTooSmall', isBn))),
       );
       return;
     }
+    if (_lotInvalid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(fieldErrorMessage(_lotReason ?? InvalidReason.notANumber,
+                FieldKind.positiveInteger, isBn))),
+      );
+      return;
+    }
+    if (_defectsInvalid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('invalidDefects', isBn))),
+      );
+      return;
+    }
     if (_result != null) {
       _saveHistory(isBn);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('savedToHistory', isBn))),
-      );
+      _flashSaved();
     }
   }
 
@@ -1504,6 +1742,7 @@ class _AqlPageState extends ConsumerState<AqlPage> {
         ],
       ),
       body: ListView(
+        controller: _scrollController,
         // Wide screens: the content caps at ~640dp and centres
         // (responsiveHPad) instead of stretching full-width.
         padding: EdgeInsets.fromLTRB(
@@ -1557,6 +1796,33 @@ class _AqlPageState extends ConsumerState<AqlPage> {
               const SizedBox(height: 16),
             ] else
               const SizedBox(height: 16),
+          ] else if (_lotTooSmall || _lotInvalid) ...[
+            // UX Phase 1, item 1: no result exists for this lot, so the
+            // validation message sits WHERE the card would be — the
+            // previous sample is gone, never shown as if still valid.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline,
+                    size: 18, color: Theme.of(context).colorScheme.error),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _lotTooSmall
+                        ? tr('lotTooSmall', isBn)
+                        : fieldErrorMessage(
+                            _lotReason ?? InvalidReason.notANumber,
+                            FieldKind.positiveInteger,
+                            isBn),
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 13,
+                        height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
           ],
           // (2) Calculate card.
           CalculateCard(
@@ -1583,8 +1849,12 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        tr(_lotTooSmall ? 'lotTooSmall' : 'invalidInput',
-                            isBn),
+                        _lotTooSmall
+                            ? tr('lotTooSmall', isBn)
+                            : fieldErrorMessage(
+                                _lotReason ?? InvalidReason.notANumber,
+                                FieldKind.positiveInteger,
+                                isBn),
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                             fontSize: 13,
@@ -1661,17 +1931,17 @@ class _AqlPageState extends ConsumerState<AqlPage> {
             ],
           ),
           const SizedBox(height: 16),
-          // v1.0.30 (screenshot feedback, item 2): same bar as the
-          // generic page — Expanded Save is the primary action, Reset
-          // small on the right. (Round 5 had shrunk Save to a small
-          // secondary button here too.)
+          // UX Phase 1, item 3: same bar as the generic page — a filled
+          // "Save Result" is the primary action, Reset small on the
+          // right; the button itself briefly reads "Saved" after a save.
           Row(
             children: [
               Expanded(
                 child: PressableScale(
-                  child: FilledButton.tonalIcon(
+                  child: FilledButton.icon(
                       onPressed: () => _calculate(isBn),
-                      icon: const Icon(Icons.history, size: 18),
+                      icon: Icon(_justSaved ? Icons.check : Icons.history,
+                          size: 18),
                       // Narrower horizontal padding than the theme's
                       // 24dp: at 2.0x the Bangla label is ~640dp wide
                       // and the button's inner Row overflowed by 2px on
@@ -1682,7 +1952,9 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                       ),
                       label: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(tr('saveToHistory', isBn)))),
+                          child: Text(tr(
+                              _justSaved ? 'savedResult' : 'saveResult',
+                              isBn)))),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1744,17 +2016,47 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
   /// The formula card, so the ⋮ menu ("সূত্র দেখুন") can expand it and
   /// scroll it into view.
   final _formulaKey = GlobalKey<FormulaBoxState>();
+  /// Scroll controller for this page's ListView — _showFormula
+  /// scrolls to the end so the lazy-built formula card exists
+  /// before expanding it.
+  final _scrollController = ScrollController();
 
   /// Expands the formula card and scrolls it into view (⋮ menu item).
+  ///
+  /// The card is last in a lazy ListView: on a tall page it may not be
+  /// built yet, so its GlobalKey has no state and a plain expand was a
+  /// silent no-op (the v1.0.32 result-card caption pushed it below the
+  /// fold on sp-strength). Scroll to the end first so it builds, then
+  /// expand and bring it into view.
   void _showFormula() {
+    if (_formulaKey.currentState == null && _scrollController.hasClients) {
+      // Scroll first; expand + reveal once the scroll finishes and the
+      // card has been built (chained, so no BuildContext is ever held
+      // across an async gap — see _expandAndReveal).
+      _scrollController
+          .animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          )
+          .then((_) {
+        if (mounted) _expandAndReveal();
+      });
+      return;
+    }
+    _expandAndReveal();
+  }
+
+  /// Expands the formula card and brings it into view. Split out of
+  /// _showFormula so the BuildContext is used synchronously (no await
+  /// before it in this scope).
+  void _expandAndReveal() {
     _formulaKey.currentState?.expand();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _formulaKey.currentContext;
-      if (ctx != null && mounted) {
-        Scrollable.ensureVisible(ctx,
-            duration: const Duration(milliseconds: 300), alignment: 0.0);
-      }
-    });
+    final ctx = _formulaKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx,
+          duration: const Duration(milliseconds: 300), alignment: 0.0);
+    }
   }
 
   /// Swaps From ↔ To (m→yd becomes yd→m): the entered value stays,
@@ -1826,6 +2128,7 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
   @override
   void dispose() {
     _value.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -1844,15 +2147,25 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
     final isFav = ref.watch(favoritesProvider).contains('co-unit');
     final scheme = Theme.of(context).colorScheme;
     final v = double.tryParse(_value.text.trim());
-    // Bug 9: a negative length or weight is physically meaningless —
-    // show no result and a clear message instead of converting it.
-    // Temperature is the only converter where negatives are valid.
-    // The shared helper judges the sign, so the rule matches the
-    // generic pages.
-    final negative = v != null &&
-        _type != 'temperature' &&
-        validateNumber(_value.text.trim()) == InvalidReason.negative;
-    final out = (v == null || negative) ? null : _convert(v);
+    // Bug 9 + UX Phase 1, item 2: a negative (or zero) length or
+    // weight is physically meaningless — show no result and the
+    // SPECIFIC message in place of the card instead of converting it.
+    // A non-number is an error in every mode (previously it silently
+    // showed nothing). Temperature is the only converter where
+    // negatives and zero are valid. The shared helper judges it, so
+    // the rule matches the generic pages.
+    final InvalidReason? valueReason;
+    if (_value.text.trim().isEmpty) {
+      valueReason = null;
+    } else if (v == null) {
+      valueReason = InvalidReason.notANumber;
+    } else if (_type == 'temperature') {
+      valueReason = null;
+    } else {
+      valueReason =
+          validateField(_value.text.trim(), FieldKind.positiveNumber);
+    }
+    final out = (v == null || valueReason != null) ? null : _convert(v);
     return Scaffold(
       appBar: AppBar(
         // The title sits close to the back arrow (was a wide gap).
@@ -1898,6 +2211,7 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
           // number.
           Expanded(
             child: ListView(
+              controller: _scrollController,
               // 32dp of air at the scroll end, like the generic page.
               // Wide screens: the content caps at ~640dp and centres
               // (responsiveHPad) instead of stretching full-width.
@@ -1919,6 +2233,27 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
                         // Round 5: the big number carries its unit —
                         // "109.36 yd", not a bare number.
                         unit: _dir.split('→').last)
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ] else if (valueReason != null) ...[
+                // UX Phase 1, item 1: the validation message sits
+                // where the result card would be — never a stale
+                // conversion from the previous value.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline,
+                        size: 18, color: scheme.error),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        fieldErrorMessage(valueReason,
+                            FieldKind.positiveNumber, isBn),
+                        style: TextStyle(
+                            color: scheme.error, fontSize: 13, height: 1.4),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -2001,26 +2336,6 @@ class _UnitConverterPageState extends ConsumerState<UnitConverterPage> {
                       onChanged: (_) => setState(() {})),
                 ],
               ),
-              // Bug 9: a negative length/weight shows this message
-              // where the result card would be — never a conversion.
-              if (negative) ...[
-                const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.error_outline,
-                        size: 18, color: scheme.error),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        tr('negativeInput', isBn),
-                        style: TextStyle(
-                            color: scheme.error, fontSize: 13, height: 1.4),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
               const SizedBox(height: 24),
               // (3) Related calculators.
               RelatedCalculators(

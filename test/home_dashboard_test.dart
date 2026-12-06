@@ -578,7 +578,9 @@ void main() {
       await tester.tap(find.descendant(
           of: find.byType(BottomSheet), matching: find.text('সব বিভাগ')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('GSM'), findsWidgets);
+      // Keyword search returns more results now: the first viewport
+      // shows the Bn 'জিএসএম' titles (Latin-GSM titles are below it).
+      expect(find.text('জিএসএম ও কভার ফ্যাক্টর'), findsWidgets);
     });
 
     testWidgets('filter alone lists the whole category', (tester) async {

@@ -190,6 +190,44 @@ class HistoryNotifier extends Notifier<List<HistoryEntry>> {
 
 final historyProvider = NotifierProvider<HistoryNotifier, List<HistoryEntry>>(HistoryNotifier.new);
 
+// ─── Recent searches ────────────────────────────────────────────────────────
+/// The user's recent calculator searches, most recent first, kept
+/// LOCAL ONLY in SharedPreferences (no analytics, no network — Phase 1
+/// item 5). Shown as chips on the Search tab when the field is empty.
+class RecentSearchesNotifier extends Notifier<List<String>> {
+  static const int maxRecent = 8;
+  static const String prefsKey = 'texcalc-recent-searches';
+
+  @override
+  List<String> build() => [];
+
+  Future<void> load(SharedPreferences prefs) async {
+    final raw = prefs.getStringList(prefsKey);
+    if (raw != null) state = raw.take(maxRecent).toList();
+  }
+
+  /// Records a search: deduped, most recent first, capped at 8.
+  /// Blank queries and one-letter queries are not stored.
+  Future<void> add(String query, SharedPreferences prefs) async {
+    final q = query.trim();
+    if (q.length < 2) return;
+    final next = [q, ...state.where((s) => s.toLowerCase() != q.toLowerCase())]
+        .take(maxRecent)
+        .toList();
+    state = next;
+    await prefs.setStringList(prefsKey, next);
+  }
+
+  Future<void> clear(SharedPreferences prefs) async {
+    state = [];
+    await prefs.remove(prefsKey);
+  }
+}
+
+final recentSearchesProvider =
+    NotifierProvider<RecentSearchesNotifier, List<String>>(
+        RecentSearchesNotifier.new);
+
 // ─── Theme ──────────────────────────────────────────────────────────────────
 // Editorial Ink design system (Material 3 Expressive): paper + ink
 // neutrals, cobalt primary, vermilion reserved for the single most

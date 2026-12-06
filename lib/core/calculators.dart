@@ -234,7 +234,7 @@ final List<CalcDef> allCalculators = [
       return [
         r('প্রডাকশন (কেজি/শিফট)', 'Production (kg/shift)', res.kgShift, 'kg'),
         r('প্রডাকশন (হাংক/শিফট)', 'Production (hanks/shift)', res.hanksShift),
-        r('হাংকের ওজন (কেজি)', 'Weight of Hanks (kg)',
+        r('হাংকের ওজন', 'Weight of Hanks',
             SpinningFormulas.hankToKg(v['hank']!, v['count']!), 'kg'),
       ];
     },
@@ -255,10 +255,10 @@ final List<CalcDef> allCalculators = [
     ],
     compute: (v, _) => [
       r('ড্রাফট', 'Draft', SpinningFormulas.draft(v['feed']!, v['delivery']!)),
-      r('ব্লেন্ড রেশিও (%)', 'Blend Ratio (%)', SpinningFormulas.blendRatioPct(v['fiberA']!, v['total']!), '%'),
-      r('ইয়ার্ন রিয়ালাইজেশন (%)', 'Yarn Realisation (%)',
+      r('ব্লেন্ড রেশিও', 'Blend Ratio', SpinningFormulas.blendRatioPct(v['fiberA']!, v['total']!), '%'),
+      r('ইয়ার্ন রিয়ালাইজেশন', 'Yarn Realisation',
           SpinningFormulas.yarnRealisationPct(v['output']!, v['input']!), '%'),
-      r('ওয়েস্ট (%)', 'Waste (%)', SpinningFormulas.wastePct(v['input']!, v['output']!), '%'),
+      r('ওয়েস্ট', 'Waste', SpinningFormulas.wastePct(v['input']!, v['output']!), '%'),
     ],
   ),
 
@@ -276,7 +276,7 @@ final List<CalcDef> allCalculators = [
     ],
     compute: (v, _) => [
       r('রোভিং হাংক', 'Roving Hank', SpinningFormulas.rovingHank(v['weight']!, v['length']!)),
-      r('ববিন ওজন (গ্রাম)', 'Bobbin Weight (g)',
+      r('ববিন ওজন', 'Bobbin Weight',
           SpinningFormulas.bobbinWeightG(v['yarnLen']!, v['count']!), 'g'),
     ],
   ),
@@ -291,7 +291,7 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'dia', labelBn: 'ডায়ামিটার', labelEn: 'Diameter', unit: 'mm', defaultValue: 0.166),
     ],
     compute: (v, _) => [
-      r('সুতার ডায়ামিটার (mm)', 'Yarn Diameter (mm)',
+      r('সুতার ডায়ামিটার', 'Yarn Diameter',
           SpinningFormulas.yarnDiameterMm(v['ne']!), 'mm', 3),
       r('কাউন্ট (Ne)', 'Count (Ne)', SpinningFormulas.neFromDiameterMm(v['dia']!)),
     ],
@@ -313,9 +313,9 @@ final List<CalcDef> allCalculators = [
       const limit = SpinningFormulas.travelerSpeedLimitMs;
       final limitStr = limit.toStringAsFixed(0);
       return [
-        r('ট্র্যাভেলার স্পিড (মিটার/মিনিট)', 'Traveler Speed (m/min)',
+        r('ট্র্যাভেলার স্পিড', 'Traveler Speed',
             SpinningFormulas.travelerSpeedMMin(v['rpm']!, v['ringDia']!), 'm/min', 0),
-        r('ট্র্যাভেলার স্পিড (মিটার/সেকেন্ড)', 'Traveler Speed (m/s)', ms, 'm/s'),
+        r('ট্র্যাভেলার স্পিড', 'Traveler Speed', ms, 'm/s'),
         r('সর্বোচ্চ RPM ($limitStr m/s সীমায়)', 'Max RPM (at $limitStr m/s limit)',
             SpinningFormulas.maxSpindleRpm(v['ringDia']!, limit), 'rpm', 0),
         rtb('সতর্কতা', 'Verdict',
@@ -382,8 +382,8 @@ final List<CalcDef> allCalculators = [
       return [
         r('রেজালট্যান্ট কাউন্ট (Ne)', 'Resultant Count (Ne)', res),
         r('রেজালট্যান্ট কাউন্ট (Tex)', 'Resultant Count (Tex)', SpinningFormulas.neToTex(res)),
-        r('প্রথম সুতার শেয়ার (%)', 'First Yarn Share (%)', share1, '%'),
-        r('দ্বিতীয় সুতার শেয়ার (%)', 'Second Yarn Share (%)', 100 - share1, '%'),
+        r('প্রথম সুতার শেয়ার', 'First Yarn Share', share1, '%'),
+        r('দ্বিতীয় সুতার শেয়ার', 'Second Yarn Share', 100 - share1, '%'),
       ];
     },
   ),
@@ -430,11 +430,11 @@ final List<CalcDef> allCalculators = [
     ],
     compute: (v, _) => [
       r('কাপড়ের প্রস্থ (ইঞ্চি)', 'Cloth Width (inch)', WeavingFormulas.clothWidthInch(v['ends']!, v['epi']!), '"'),
-      r('ওয়ার্প ওজন (কেজি)', 'Warp Weight (kg)',
+      r('ওয়ার্প ওজন', 'Warp Weight',
           WeavingFormulas.warpWeightKg(v['epi']!, v['width']!, v['length']!, v['warpNe']!), 'kg'),
-      r('ওয়েফট ওজন (কেজি)', 'Weft Weight (kg)',
+      r('ওয়েফট ওজন', 'Weft Weight',
           WeavingFormulas.weftWeightKg(v['ppi']!, v['width']!, v['length']!, v['weftNe']!), 'kg'),
-      r('ক্রিম্প (%)', 'Crimp (%)', WeavingFormulas.crimpPct(v['yarnLen']!, v['fabricLen']!), '%'),
+      r('ক্রিম্প', 'Crimp', WeavingFormulas.crimpPct(v['yarnLen']!, v['fabricLen']!), '%'),
     ],
   ),
   CalcDef(
@@ -462,7 +462,7 @@ final List<CalcDef> allCalculators = [
     compute: (v, _) {
       final eff = WeavingFormulas.loomEfficiency(v['actual']!, v['target']!);
       final results = [
-        r('লুম এফিশিয়েন্সি (%)', 'Loom Efficiency (%)', eff, '%'),
+        r('লুম এফিশিয়েন্সি', 'Loom Efficiency', eff, '%'),
         r('প্রডাকশন (মিটার/দিন)', 'Production (m/day)',
             WeavingFormulas.productionMeterDay(v['ppm']!, v['hours']!, eff, v['ppi']!), 'm'),
         r('পিকস/মিনিট', 'Picks/min',
@@ -513,12 +513,12 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'width', labelBn: 'প্রস্থ', labelEn: 'Width', unit: 'm', defaultValue: 1.5),
     ],
     compute: (v, _) => [
-      r('রোল লেংথ (মিটার)', 'Roll Length (m)',
+      r('রোল লেংথ', 'Roll Length',
           WeavingFormulas.rollLengthM(v['weight']!, v['gsm']!, v['width']!), 'm'),
       r('রোল লেংথ (গজ)', 'Roll Length (yards)',
           UnitConverters.metersToYards(
               WeavingFormulas.rollLengthM(v['weight']!, v['gsm']!, v['width']!)), 'yd'),
-      r('ওজন (oz/yd²)', 'Weight (oz/yd²)', WeavingFormulas.ozPerSqYard(v['gsm']!), 'oz/yd²'),
+      r('ওজন', 'Weight', WeavingFormulas.ozPerSqYard(v['gsm']!), 'oz/yd²'),
     ],
   ),
   CalcDef(
@@ -541,13 +541,13 @@ final List<CalcDef> allCalculators = [
       return [
         r('মোট এন্ড', 'Total Ends', ends, '', 0),
         r('প্রতি রিপিটে এন্ড', 'Ends per Repeat', perRepeat, '', 0),
-        r('রিপিট প্রস্থ (cm)', 'Repeat Width (cm)',
+        r('রিপিট প্রস্থ', 'Repeat Width',
             WeavingFormulas.jacquardRepeatWidthCm(perRepeat, v['epc']!), 'cm'),
-        r('হুক ব্যবহার (%)', 'Hook Utilisation (%)',
+        r('হুক ব্যবহার', 'Hook Utilisation',
             WeavingFormulas.jacquardHookUtilisationPct(ends, v['hooks']!), '%'),
         r('অতিরিক্ত হুক', 'Spare Hooks',
             WeavingFormulas.jacquardSpareHooks(v['hooks']!, ends), '', 0),
-        r('সর্বোচ্চ রিপিট উচ্চতা (cm)', 'Max Repeat Height (cm)',
+        r('সর্বোচ্চ রিপিট উচ্চতা', 'Max Repeat Height',
             WeavingFormulas.jacquardMaxRepeatHeightCm(v['memory']!, v['ppc']!), 'cm'),
       ];
     },
@@ -569,8 +569,8 @@ final List<CalcDef> allCalculators = [
       final loom = WeavingFormulas.harnessRepeatWidthLoomCm(v['hooks']!, v['sett']!);
       final ends = WeavingFormulas.jacquardTotalEnds(v['epc']!, v['width']!);
       return [
-        r('লুমে রিপিট প্রস্থ (cm)', 'Repeat Width in Loom (cm)', loom, 'cm'),
-        r('ফিনিশড রিপিট প্রস্থ (cm)', 'Finished Repeat Width (cm)',
+        r('লুমে রিপিট প্রস্থ', 'Repeat Width in Loom', loom, 'cm'),
+        r('ফিনিশড রিপিট প্রস্থ', 'Finished Repeat Width',
             WeavingFormulas.harnessFinishedRepeatWidthCm(loom, v['contraction']!), 'cm'),
         r('প্রস্থে রিপিট (হারনেস কর্ড/নেক কর্ড)', 'Repeats Across (harness cords per neck cord)',
             WeavingFormulas.harnessRepeatsAcross(v['width']!, loom), '', 0),
@@ -605,8 +605,8 @@ final List<CalcDef> allCalculators = [
       return [
         r('A — কভার ফ্যাক্টর', 'A — Cover Factor', cfA),
         r('B — কভার ফ্যাক্টর', 'B — Cover Factor', cfB),
-        r('GSM পার্থক্য (%)', 'GSM Difference (%)', gsmDiff, '%'),
-        r('কভার ফ্যাক্টর পার্থক্য (%)', 'Cover Factor Difference (%)', cfDiff, '%'),
+        r('GSM পার্থক্য', 'GSM Difference', gsmDiff, '%'),
+        r('কভার ফ্যাক্টর পার্থক্য', 'Cover Factor Difference', cfDiff, '%'),
         rtb('ভারী কাপড়', 'Heavier Fabric',
             v['gsmB']! >= v['gsmA']! ? 'B (ভারী)' : 'A (ভারী)',
             v['gsmB']! >= v['gsmA']! ? 'B (heavier)' : 'A (heavier)'),
@@ -632,9 +632,9 @@ final List<CalcDef> allCalculators = [
     ],
     compute: (v, _) => [
       r('জিএসএম', 'GSM', KnittingFormulas.gsm(v['wpi']!, v['cpi']!, v['sl']!, v['tex']!), 'g/m²'),
-      r('সুতা/বর্গমিটার (মিটার)', 'Yarn per m² (m)',
+      r('সুতা/বর্গমিটার', 'Yarn per m²',
           KnittingFormulas.yarnPerSqM(v['wpi']!, v['cpi']!, v['sl']!), 'm', 0),
-      r('লুপ ডেনসিটি (/cm²)', 'Loop Density (/cm²)', KnittingFormulas.loopDensity(v['wpi']!, v['cpi']!)),
+      r('লুপ ডেনসিটি', 'Loop Density', KnittingFormulas.loopDensity(v['wpi']!, v['cpi']!), '/cm²'),
       r('টাইটনেস ফ্যাক্টর', 'Tightness Factor', KnittingFormulas.tightnessFactor(v['tex']!, v['sl']!)),
     ],
   ),
@@ -660,7 +660,7 @@ final List<CalcDef> allCalculators = [
           KnittingFormulas.productionKgShift(v['rpm']!, v['feeders']!,
               (v['dia']! * v['gauge']! * 3.1416).round().toDouble(),
               v['sl']!, v['tex']!, v['hours']!, v['eff']!), 'kg'),
-      r('ইয়ার্ন কনসাম্পশন (কেজি)', 'Yarn Consumption (kg)',
+      r('ইয়ার্ন কনসাম্পশন', 'Yarn Consumption',
           KnittingFormulas.yarnConsumptionKg(v['fabricKg']!, v['waste']!), 'kg'),
     ],
   ),
@@ -710,7 +710,7 @@ final List<CalcDef> allCalculators = [
             KnittingFormulas.yarnTexFromGsm(v['gsm']!, v['wpi']!, v['cpi']!, v['sl']!)),
         r('সুতার Ne', 'Yarn Ne',
             KnittingFormulas.yarnNeFromGsm(v['gsm']!, v['wpi']!, v['cpi']!, v['sl']!)),
-        r('গ্রে প্রস্থ (cm)', 'Grey Width (cm)',
+        r('গ্রে প্রস্থ', 'Grey Width',
             KnittingFormulas.shrinkageAllowance(v['width']!, v['shrink']!), 'cm'),
         rtb('ফ্যাব্রিক গ্রেড', 'Fabric Grade', _fabricGradeBn(grade), grade),
       ];
@@ -753,9 +753,9 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'sl', labelBn: 'স্টিচ লেংথ', labelEn: 'Stitch Length', unit: 'mm', defaultValue: 2.8),
     ],
     compute: (v, _) => [
-      r('স্টিচ লেংথ (mm)', 'Stitch Length (mm)',
+      r('স্টিচ লেংথ', 'Stitch Length',
           KnittingFormulas.stitchLengthMmFromCourse(v['course']!, v['needles']!), 'mm', 3),
-      r('কোর্স লেংথ (মিটার)', 'Course Length (m)',
+      r('কোর্স লেংথ', 'Course Length',
           KnittingFormulas.courseLengthM(v['sl']!, v['needles']!), 'm'),
     ],
   ),
@@ -780,9 +780,9 @@ final List<CalcDef> allCalculators = [
     ],
     compute: (v, _) => [
       r('লিকার রেশিও', 'Liquor Ratio', DyeingFormulas.liquorRatio(v['water']!, v['fabric']!), ':1'),
-      r('পানি লাগবে (লিটার)', 'Water Required (L)',
+      r('পানি লাগবে', 'Water Required',
           DyeingFormulas.waterLiters(v['fabric']!, v['targetLr'] ?? 8.0), 'L'),
-      r('লবণ ডোজ (গ্রাম)', 'Salt Dosage (g)', DyeingFormulas.saltDosage(v['water']!, v['shade']!), 'g'),
+      r('লবণ ডোজ', 'Salt Dosage', DyeingFormulas.saltDosage(v['water']!, v['shade']!), 'g'),
     ],
   ),
   CalcDef(
@@ -800,11 +800,11 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'lr', labelBn: 'লিকার রেশিও', labelEn: 'Liquor Ratio', defaultValue: 10),
     ],
     compute: (v, _) => [
-      r('কনসেন্ট্রেশন (g/L)', 'Concentration (g/L)', DyeingFormulas.chemConc(v['chem']!, v['water']!), 'g/L'),
-      r('ডোজ (ml)', 'Dosage (ml)', DyeingFormulas.dosageMl(v['density']!, v['owf']!, v['fabric']!), 'ml'),
-      r('কেমিক্যাল ডোজিং (গ্রাম)', 'Chemical Dosing (g)',
+      r('কনসেন্ট্রেশন', 'Concentration', DyeingFormulas.chemConc(v['chem']!, v['water']!), 'g/L'),
+      r('ডোজ', 'Dosage', DyeingFormulas.dosageMl(v['density']!, v['owf']!, v['fabric']!), 'ml'),
+      r('কেমিক্যাল ডোজিং', 'Chemical Dosing',
           DyeingFormulas.chemDosing(v['owf']!, v['fabric']!), 'g'),
-      r('অক্সিলিয়ারি (কেজি)', 'Auxiliary (kg)', DyeingFormulas.auxiliaryKg(v['owf']!, v['fabric']!), 'kg'),
+      r('অক্সিলিয়ারি', 'Auxiliary', DyeingFormulas.auxiliaryKg(v['owf']!, v['fabric']!), 'kg'),
     ],
   ),
   CalcDef(
@@ -827,10 +827,10 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'sodaGL', labelBn: 'সোডা অ্যাশ ডোজ', labelEn: 'Soda Ash Dose', unit: 'g/L', defaultValue: 15),
     ],
     compute: (v, _) => [
-      r('ডাই লাগবে (কেজি)', 'Dye Required (kg)', DyeingFormulas.dyeQuantityKg(v['owf']!, v['fabric']!), 'kg'),
-      r('নতুন ব্যাচে কেমিক্যাল (গ্রাম)', 'Chemical for New Batch (g)',
+      r('ডাই লাগবে', 'Dye Required', DyeingFormulas.dyeQuantityKg(v['owf']!, v['fabric']!), 'kg'),
+      r('নতুন ব্যাচে কেমিক্যাল', 'Chemical for New Batch',
           DyeingFormulas.recipeScaling(v['chem']!, v['oldBatch']!, v['newBatch']!), 'g'),
-      r('সোডা অ্যাশ (গ্রাম)', 'Soda Ash (g)',
+      r('সোডা অ্যাশ', 'Soda Ash',
           DyeingFormulas.sodaAshFromBath(v['sodaGL'] ?? 15.0, v['fabric']!, v['lr'] ?? 10.0), 'g'),
     ],
   ),
@@ -849,9 +849,9 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'c2', labelBn: 'C2', labelEn: 'C2', unit: 'g/L', defaultValue: 1),
     ],
     compute: (v, _) => [
-      r('বাথ ভলিউম (লিটার)', 'Bath Volume (L)',
+      r('বাথ ভলিউম', 'Bath Volume',
           DyeingFormulas.winchVolume(v['length']!, v['dia']!), 'L'),
-      r('ডাইলিউটেড ভলিউম V2 (লিটার)', 'Diluted Volume V2 (L)',
+      r('ডাইলিউটেড ভলিউম V2', 'Diluted Volume V2',
           DyeingFormulas.dilution(v['v1']!, v['c1']!, v['c2']!), 'L'),
     ],
   ),
@@ -868,8 +868,8 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'washed', labelBn: 'ধোয়ার পর বেরিয়েছে', labelEn: 'Washed Out', defaultValue: 5),
     ],
     compute: (v, _) => [
-      r('OWF (%)', 'OWF (%)', DyeingFormulas.owfPercent(v['dye']!, v['fabric']!), '%'),
-      r('ফিক্সেশন (%)', 'Fixation (%)',
+      r('OWF', 'OWF', DyeingFormulas.owfPercent(v['dye']!, v['fabric']!), '%'),
+      r('ফিক্সেশন', 'Fixation',
           DyeingFormulas.fixationPct(v['dyed']!, v['washed']!), '%'),
     ],
   ),
@@ -893,9 +893,9 @@ final List<CalcDef> allCalculators = [
       final chemKg = DyeingFormulas.chemQtyKg(v['dose']!, v['lr']!, v['fabric']!);
       final chemCost = DyeingFormulas.chemCostTotal(v['dose']!, v['lr']!, v['fabric']!, v['chemPrice']!);
       return [
-        r('ডাই লাগবে (কেজি)', 'Dye Required (kg)', dyeKg, 'kg'),
+        r('ডাই লাগবে', 'Dye Required', dyeKg, 'kg'),
         r('ডাই কস্ট', 'Dye Cost', dyeCost),
-        r('কেমিক্যাল লাগবে (কেজি)', 'Chemical Required (kg)', chemKg, 'kg'),
+        r('কেমিক্যাল লাগবে', 'Chemical Required', chemKg, 'kg'),
         r('কেমিক্যাল কস্ট', 'Chemical Cost', chemCost),
         r('মোট কস্ট', 'Total Cost', dyeCost + chemCost),
         r('কস্ট (প্রতি কেজি কাপড়)', 'Cost (per kg fabric)', (dyeCost + chemCost) / v['fabric']!),
@@ -919,11 +919,11 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'targetOut', labelBn: 'লক্ষ্য আউটপুট', labelEn: 'Target Output', defaultValue: 1000),
     ],
     compute: (v, _) => [
-      r('লাইন এফিশিয়েন্সি (%)', 'Line Efficiency (%)',
+      r('লাইন এফিশিয়েন্সি', 'Line Efficiency',
           GarmentsFormulas.lineEfficiency(v['smv']!, v['workers']!, v['minutes']!, v['actual']!), '%'),
-      r('টার্গেট আউটপুট (পিস)', 'Target Output (pcs)',
+      r('টার্গেট আউটপুট', 'Target Output',
           GarmentsFormulas.targetOutput(v['workers']!, v['minutes']!, v['target']!, v['smv']!), 'pcs', 0),
-      r('অপারেটর এফিশিয়েন্সি (%)', 'Operator Efficiency (%)',
+      r('অপারেটর এফিশিয়েন্সি', 'Operator Efficiency',
           GarmentsFormulas.operatorEfficiency(v['actual']!, v['targetOut']!), '%'),
       r('পিস/ঘণ্টা', 'Pieces/hour', GarmentsFormulas.piecesPerHour(v['smv']!)),
     ],
@@ -947,7 +947,7 @@ final List<CalcDef> allCalculators = [
     compute: (v, _) => [
       r('ফ্যাব্রিক কনসাম্পশন (কেজি/পিস)', 'Fabric Consumption (kg/pc)',
           GarmentsFormulas.fabricConsumption(v['length']!, v['width']!, v['allowL']!, v['allowW']!, v['gsm']!), 'kg', 4),
-      r('মার্কার এফিশিয়েন্সি (%)', 'Marker Efficiency (%)',
+      r('মার্কার এফিশিয়েন্সি', 'Marker Efficiency',
           GarmentsFormulas.markerEfficiency(v['pattern']!, v['marker']!), '%'),
     ],
   ),
@@ -969,10 +969,10 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'total', labelBn: 'মোট পিস', labelEn: 'Total Pieces', defaultValue: 1000),
     ],
     compute: (v, _) => [
-      r('ডেইলি টার্গেট (পিস)', 'Daily Target (pcs)',
+      r('ডেইলি টার্গেট', 'Daily Target',
           GarmentsFormulas.dailyTarget(v['workers']!, v['hours']!, v['smv']!, v['eff']!), 'pcs', 0),
       r('CMT কস্ট', 'CMT Cost', GarmentsFormulas.cmt(v['cutting']!, v['sewing']!, v['finishing']!)),
-      r('রিজেকশন (%)', 'Rejection (%)', GarmentsFormulas.rejectionPct(v['rejected']!, v['total']!), '%'),
+      r('রিজেকশন', 'Rejection', GarmentsFormulas.rejectionPct(v['rejected']!, v['total']!), '%'),
     ],
   ),
 
@@ -998,7 +998,7 @@ final List<CalcDef> allCalculators = [
       r('CM কস্ট/পিস', 'CM Cost/pc', GarmentsFormulas.cmCalculation(v['sam']!, v['rate']!)),
       r('মোট কস্ট', 'Total Cost',
           GarmentsFormulas.cm(v['fabric']!, v['labour']!, v['overhead']!, v['profit']!)),
-      r('নিট প্রফিট (%)', 'Net Profit (%)',
+      r('নিট প্রফিট', 'Net Profit',
           GarmentsFormulas.netProfit(v['sale']!, v['cost']!), '%'),
       r('লেবার কস্ট/পিস', 'Labour Cost/pc',
           GarmentsFormulas.labourCostPerPiece(v['wage']!, v['target']!)),
@@ -1023,8 +1023,8 @@ final List<CalcDef> allCalculators = [
     compute: (v, _) => [
       r('লাইন ক্যাপাসিটি (পিস/দিন)', 'Line Capacity (pcs/day)',
           GarmentsFormulas.lineCapacity(v['eff']!, v['workers']!, v['hours']!, v['smv']!), 'pcs', 0),
-      r('WIP (পিস)', 'WIP (pcs)', GarmentsFormulas.wip(v['input']!, v['output']!), 'pcs', 0),
-      r('উপস্থিতি (%)', 'Attendance (%)',
+      r('WIP', 'WIP', GarmentsFormulas.wip(v['input']!, v['output']!), 'pcs', 0),
+      r('উপস্থিতি', 'Attendance',
           GarmentsFormulas.attendancePct(v['present']!, v['total']!), '%'),
     ],
   ),
@@ -1048,10 +1048,10 @@ final List<CalcDef> allCalculators = [
       final perPc = GarmentsFormulas.threadPerGarmentM(v['seam']!, v['factor']!, v['spi']!, v['waste']!);
       final total = perPc * v['qty']!;
       return [
-        r('নিট সুতা/পিস (মিটার)', 'Net Thread per Piece (m)', net, 'm'),
+        r('নিট সুতা/পিস', 'Net Thread per Piece', net, 'm'),
         r('সুতা/পিস (ওয়েস্টসহ, মিটার)', 'Thread per Piece with Waste (m)', perPc, 'm'),
-        r('মোট সুতা (মিটার)', 'Total Thread (m)', total, 'm', 0),
-        r('সুতার ওজন (গ্রাম)', 'Thread Weight (g)',
+        r('মোট সুতা', 'Total Thread', total, 'm', 0),
+        r('সুতার ওজন', 'Thread Weight',
             GarmentsFormulas.threadWeightG(total, v['tex']!), 'g'),
         r('কোন লাগবে', 'Cones Required',
             GarmentsFormulas.conesRequired(total, v['cone']!), '', 0),
@@ -1111,14 +1111,14 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'minor', labelBn: 'Minor ডিফেক্ট', labelEn: 'Minor Defects', defaultValue: 20),
     ],
     compute: (v, _) => [
-      r('ডিফেক্ট রেট (%)', 'Defect Rate (%)', TtqcFormulas.defectRate(v['defective']!, v['total']!), '%'),
-      r('DHU (%)', 'DHU (%)',
+      r('ডিফেক্ট রেট', 'Defect Rate', TtqcFormulas.defectRate(v['defective']!, v['total']!), '%'),
+      r('DHU', 'DHU',
           TtqcFormulas.dhu(
               v['critical']! + v['major']! + v['minor']!, v['total']!),
           '%'),
-      r('Weighted DHU (%)', 'Weighted DHU (%)',
+      r('Weighted DHU', 'Weighted DHU',
           TtqcFormulas.weightedDhu(v['critical']!, v['major']!, v['minor']!, v['total']!), '%'),
-      r('পাস রেট (%)', 'Pass Rate (%)',
+      r('পাস রেট', 'Pass Rate',
           TtqcFormulas.passRate(v['total']! - v['defective']!, v['total']!), '%'),
     ],
   ),
@@ -1139,9 +1139,9 @@ final List<CalcDef> allCalculators = [
       final dpmo = TtqcFormulas.dpmo(v['defects']!, v['sample']!);
       return [
         r('DPMO', 'DPMO', dpmo, '', 0),
-        r('First Pass Yield (%)', 'First Pass Yield (%)', TtqcFormulas.firstPassYield(dpmo), '%'),
+        r('First Pass Yield', 'First Pass Yield', TtqcFormulas.firstPassYield(dpmo), '%'),
         r('CpK', 'CpK', TtqcFormulas.cpk(v['sigma']!)),
-        r('অডিট স্কোর (%)', 'Audit Score (%)', TtqcFormulas.auditScore(v['found']!, v['possible']!), '%'),
+        r('অডিট স্কোর', 'Audit Score', TtqcFormulas.auditScore(v['found']!, v['possible']!), '%'),
       ];
     },
   ),
@@ -1168,8 +1168,8 @@ final List<CalcDef> allCalculators = [
         rtb('গ্রেড', 'Grade', _gradeBn(grade), grade),
         r('4-Point /100 m²', '4-Point /100 m²',
             TtqcFormulas.fabric4pointPer100m(v['points']!, v['yards']!, v['width']!)),
-        r('শ্রিংকেজ (%)', 'Shrinkage (%)', TtqcFormulas.shrinkagePct(v['before']!, v['after']!), '%'),
-        r('GSM টলারেন্স (%)', 'GSM Tolerance (%)',
+        r('শ্রিংকেজ', 'Shrinkage', TtqcFormulas.shrinkagePct(v['before']!, v['after']!), '%'),
+        r('GSM টলারেন্স', 'GSM Tolerance',
             TtqcFormulas.gsmTolerancePct(v['actualGsm']!, v['nominalGsm']!), '%'),
       ];
     },
@@ -1189,7 +1189,7 @@ final List<CalcDef> allCalculators = [
       final gsm = TtqcFormulas.sampleGsm(v['weight']!, v['area']!);
       return [
         r('GSM', 'GSM', gsm, 'g/m²'),
-        r('ওজন (oz/yd²)', 'Weight (oz/yd²)', WeavingFormulas.ozPerSqYard(gsm), 'oz/yd²'),
+        r('ওজন', 'Weight', WeavingFormulas.ozPerSqYard(gsm), 'oz/yd²'),
       ];
     },
   ),
@@ -1218,11 +1218,11 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'widAfter', labelBn: 'পরের প্রস্থ', labelEn: 'Width After', unit: 'cm', defaultValue: 147),
     ],
     compute: (v, _) => [
-      r('দৈর্ঘ্য শ্রিংকেজ (%)', 'Length Shrinkage (%)',
+      r('দৈর্ঘ্য শ্রিংকেজ', 'Length Shrinkage',
           FinishingFormulas.shrinkagePct(v['lenBefore']!, v['lenAfter']!), '%'),
-      r('প্রস্থ শ্রিংকেজ (%)', 'Width Shrinkage (%)',
+      r('প্রস্থ শ্রিংকেজ', 'Width Shrinkage',
           FinishingFormulas.shrinkagePct(v['widBefore']!, v['widAfter']!), '%'),
-      r('এরিয়া শ্রিংকেজ (%)', 'Area Shrinkage (%)',
+      r('এরিয়া শ্রিংকেজ', 'Area Shrinkage',
           FinishingFormulas.areaShrinkagePct(v['lenBefore']!, v['lenAfter']!, v['widBefore']!, v['widAfter']!), '%'),
     ],
   ),
@@ -1264,7 +1264,7 @@ final List<CalcDef> allCalculators = [
           v['gsmBefore']!, v['lenShrink']!, v['widShrink']!, v['weightChange']!);
       return [
         r('ফিনিশিংয়ের পর GSM', 'GSM After Finishing', after, 'g/m²'),
-        r('GSM পরিবর্তন (%)', 'GSM Change (%)',
+        r('GSM পরিবর্তন', 'GSM Change',
             FinishingFormulas.gsmChangePct(v['gsmBefore']!, after), '%'),
       ];
     },
@@ -1284,9 +1284,9 @@ final List<CalcDef> allCalculators = [
       final pickup = FinishingFormulas.pickupPct(v['dryKg']!, v['wetKg']!);
       final perKg = FinishingFormulas.chemicalPerKgFabric(pickup, v['conc']!);
       return [
-        r('পিক-আপ (%)', 'Pick-up (%)', pickup, '%'),
+        r('পিক-আপ', 'Pick-up', pickup, '%'),
         r('কেমিক্যাল (গ্রাম/কেজি কাপড়)', 'Chemical (g/kg fabric)', perKg, 'g/kg'),
-        r('মোট কেমিক্যাল (কেজি)', 'Total Chemical (kg)',
+        r('মোট কেমিক্যাল', 'Total Chemical',
             FinishingFormulas.totalChemicalKg(perKg, v['fabricKg']!), 'kg'),
       ];
     },
@@ -1309,9 +1309,9 @@ final List<CalcDef> allCalculators = [
       final printed = PrintingFormulas.printedAreaM2(v['area']!, v['coverage']!);
       final total = PrintingFormulas.pasteTotalKg(printed, v['paste']!);
       return [
-        r('প্রিন্টেড এরিয়া (m²)', 'Printed Area (m²)', printed, 'm²'),
-        r('মোট পেস্ট (কেজি)', 'Total Paste (kg)', total, 'kg'),
-        r('পেস্ট/পিস (গ্রাম)', 'Paste per Piece (g)',
+        r('প্রিন্টেড এরিয়া', 'Printed Area', printed, 'm²'),
+        r('মোট পেস্ট', 'Total Paste', total, 'kg'),
+        r('পেস্ট/পিস', 'Paste per Piece',
             PrintingFormulas.pastePerPieceG(total, v['pieces']!), 'g'),
       ];
     },
@@ -1327,8 +1327,8 @@ final List<CalcDef> allCalculators = [
     compute: (v, _) {
       final repeat = PrintingFormulas.repeatLengthMm(v['dia']!);
       return [
-        r('রিপিট লেংথ (mm)', 'Repeat Length (mm)', repeat, 'mm'),
-        r('রিপিট লেংথ (cm)', 'Repeat Length (cm)', repeat / 10, 'cm'),
+        r('রিপিট লেংথ', 'Repeat Length', repeat, 'mm'),
+        r('রিপিট লেংথ', 'Repeat Length', repeat / 10, 'cm'),
         r('রিপিট/মিটার', 'Repeats per Metre', PrintingFormulas.repeatsPerMetre(repeat)),
       ];
     },
@@ -1393,7 +1393,7 @@ final List<CalcDef> allCalculators = [
     compute: (v, _) {
       final kgHr = SpinningPrepFormulas.cardingKgPerHour(v['speed']!, v['sliver']!, v['eff']!);
       return [
-        r('স্লাইভার ওজন (g/m)', 'Sliver Weight (g/m)',
+        r('স্লাইভার ওজন', 'Sliver Weight',
             SpinningPrepFormulas.grainsYdToGM(v['sliver']!), 'g/m'),
         r('প্রডাকশন (কেজি/ঘণ্টা)', 'Production (kg/hr)', kgHr, 'kg'),
         r('প্রডাকশন (কেজি/শিফট)', 'Production (kg/shift)',
@@ -1484,12 +1484,12 @@ final List<CalcDef> allCalculators = [
     compute: (v, _) {
       final addon = WeavingPrepFormulas.sizeAddonPct(v['pickup']!, v['conc']!);
       return [
-        r('সাইজ অ্যাড-অন (%)', 'Size Add-on (%)', addon, '%'),
-        r('সাইজড ওজন (কেজি)', 'Sized Weight (kg)',
+        r('সাইজ অ্যাড-অন', 'Size Add-on', addon, '%'),
+        r('সাইজড ওজন', 'Sized Weight',
             WeavingPrepFormulas.sizedWeightKg(v['unsized']!, addon), 'kg'),
-        r('শুকনো সাইজ (কেজি)', 'Dry Size (kg)',
+        r('শুকনো সাইজ', 'Dry Size',
             WeavingPrepFormulas.drySizeKg(v['unsized']!, addon), 'kg'),
-        r('সাইজ লিকার (কেজি)', 'Size Liquor (kg)',
+        r('সাইজ লিকার', 'Size Liquor',
             WeavingPrepFormulas.sizeLiquorKg(v['unsized']!, v['pickup']!), 'kg'),
       ];
     },
@@ -1512,7 +1512,7 @@ final List<CalcDef> allCalculators = [
       final perDrum = WeavingPrepFormulas.windingKgPerHourDrum(
           speed, SpinningFormulas.neToTex(v['ne']!), v['eff']!);
       return [
-        r('ওয়াইন্ডিং স্পিড (মিটার/মিনিট)', 'Winding Speed (m/min)', speed, 'm/min'),
+        r('ওয়াইন্ডিং স্পিড', 'Winding Speed', speed, 'm/min'),
         r('প্রতি ড্রাম (কেজি/ঘণ্টা)', 'Per Drum (kg/hr)', perDrum, 'kg'),
         r('মোট প্রডাকশন (কেজি/ঘণ্টা)', 'Total Production (kg/hr)',
             WeavingPrepFormulas.windingTotalKgPerHour(perDrum, v['drums']!), 'kg'),
@@ -1535,9 +1535,9 @@ final List<CalcDef> allCalculators = [
     compute: (v, _) {
       final smv = IeFormulas.smvMin(v['observed']!, v['rating']!, v['allowance']!);
       return [
-        r('নরমাল টাইম (মিনিট)', 'Normal Time (min)',
+        r('নরমাল টাইম', 'Normal Time',
             IeFormulas.normalTimeMin(v['observed']!, v['rating']!), 'min'),
-        r('SMV (মিনিট)', 'SMV (min)', smv, 'min'),
+        r('SMV', 'SMV', smv, 'min'),
         r('পিস/ঘণ্টা (প্রতি অপারেটর)', 'Pieces/hour (per operator)', IeFormulas.piecesPerHour(smv)),
       ];
     },
@@ -1557,10 +1557,10 @@ final List<CalcDef> allCalculators = [
     compute: (v, _) {
       final req = IeFormulas.operatorsRequired(v['smv']!, v['target']!, v['availMin']!);
       return [
-        r('ট্যাক্ট টাইম (মিনিট)', 'Takt Time (min)',
+        r('ট্যাক্ট টাইম', 'Takt Time',
             IeFormulas.taktTimeMin(v['availMin']!, v['target']!), 'min'),
         r('অপারেটর লাগবে', 'Operators Required', req, '', 0),
-        r('ব্যালেন্স এফিশিয়েন্সি (%)', 'Balance Efficiency (%)',
+        r('ব্যালেন্স এফিশিয়েন্সি', 'Balance Efficiency',
             IeFormulas.balanceEfficiencyPct(req, v['actualOps']!), '%'),
       ];
     },
@@ -1606,10 +1606,10 @@ final List<CalcDef> allCalculators = [
       final perf = IeFormulas.oeePerformancePct(v['idealCycle']!, v['total']!, operating);
       final qual = IeFormulas.oeeQualityPct(v['good']!, v['total']!);
       return [
-        r('অ্যাভেইলেবিলিটি (%)', 'Availability (%)', avail, '%'),
-        r('পারফরম্যান্স (%)', 'Performance (%)', perf, '%'),
-        r('কোয়ালিটি (%)', 'Quality (%)', qual, '%'),
-        r('OEE (%)', 'OEE (%)', IeFormulas.oeePct(avail, perf, qual), '%'),
+        r('অ্যাভেইলেবিলিটি', 'Availability', avail, '%'),
+        r('পারফরম্যান্স', 'Performance', perf, '%'),
+        r('কোয়ালিটি', 'Quality', qual, '%'),
+        r('OEE', 'OEE', IeFormulas.oeePct(avail, perf, qual), '%'),
       ];
     },
   ),
@@ -1630,8 +1630,8 @@ final List<CalcDef> allCalculators = [
       return [
         r('মোট ফুয়েল', 'Total Fuel Used', total, '', 0),
         r('মোট ফুয়েল কস্ট', 'Total Fuel Cost', IeFormulas.fuelTotalCost(total, v['price']!)),
-        r('CO₂ এমিশন (কেজি)', 'CO₂ Emissions (kg)', IeFormulas.fuelCo2Kg(total, v['factor']!), 'kg'),
-        r('CO₂ এমিশন/ঘণ্টা (কেজি)', 'CO₂ Emissions per Hour (kg)',
+        r('CO₂ এমিশন', 'CO₂ Emissions', IeFormulas.fuelCo2Kg(total, v['factor']!), 'kg'),
+        r('CO₂ এমিশন/ঘণ্টা', 'CO₂ Emissions per Hour',
             IeFormulas.fuelCo2Kg(v['use']!, v['factor']!), 'kg'),
       ];
     },
@@ -1732,6 +1732,25 @@ List<CalcDef> calculatorsForCategory(String categoryId) =>
 /// results (the caller shows categories / guidance instead), unless a
 /// [categoryId] filter is set — then an empty query returns every
 /// calculator in that category (filter-only browsing).
+///
+/// UX Phase 1, item 5 — the match is a KEYWORD index, not just titles:
+/// formula terms (GSM, TPI, SMV, OEE), units (kg, tex, Ne, %), the
+/// category name/description (spinning, weaving, …) and Bangla keywords
+/// (ওজন, উৎপাদন, কাউন্ট, …) all match, because they appear in the
+/// calculator's titles, formula text, input labels/units or category
+/// description. A query matches when it appears anywhere in that
+/// haystack.
+/// Bangla proper words the app writes as transliterations (and vice
+/// versa): 'উৎপাদন' never appears in a title — the app writes
+/// 'প্রডাকশন' — so a query is expanded with its synonyms before
+/// matching. Same for 'খরচ' (the app writes 'কস্ট').
+const Map<String, List<String>> _searchSynonyms = {
+  'উৎপাদন': ['প্রডাকশন', 'production'],
+  'প্রডাকশন': ['উৎপাদন', 'production'],
+  'খরচ': ['কস্ট', 'cost'],
+  'কস্ট': ['খরচ', 'cost'],
+};
+
 List<CalcDef> searchCalculators(String query, {String? categoryId}) {
   final q = query.trim().toLowerCase();
   Iterable<CalcDef> pool = allCalculators;
@@ -1741,12 +1760,35 @@ List<CalcDef> searchCalculators(String query, {String? categoryId}) {
   if (q.isEmpty) {
     return categoryId == null ? <CalcDef>[] : pool.toList();
   }
+  final terms = {q, ...?_searchSynonyms[q]};
   return pool
-      .where((c) =>
-          c.titleBn.toLowerCase().contains(q) ||
-          c.titleEn.toLowerCase().contains(q) ||
-          c.id.contains(q))
+      .where((c) => terms.any(_searchHaystack(c).contains))
       .toList();
+}
+
+/// The searchable text for one calculator: titles, id, category
+/// (id + Bn/En title + Bn/En description), formula text and every input
+/// (key, Bn/En label, unit). Built on the fly —
+/// 63 calculators is small, and the registry never changes at runtime.
+String _searchHaystack(CalcDef c) {
+  final cat = categories.firstWhere((k) => k.id == c.category,
+      orElse: () => categories.first);
+  final parts = <String>[
+    c.titleBn,
+    c.titleEn,
+    c.id,
+    c.category,
+    cat.titleBn,
+    cat.titleEn,
+    cat.descBn,
+    cat.descEn,
+    c.formulaBn,
+    c.formulaEn,
+    for (final i in c.inputs) ...[i.key, i.labelBn, i.labelEn, i.unit],
+    // Special pages have no registry inputs, so their formula text
+    // carries the keywords (sp-count: Tex/Denier/Nm/Ne).
+  ];
+  return parts.join(' ').toLowerCase();
 }
 
 /// Popular calculators for the Home dashboard: the user's most recently

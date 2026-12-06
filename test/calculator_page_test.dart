@@ -195,24 +195,26 @@ void main() {
       final fields = countFields(tester);
       await tester.enterText(find.byType(TextField).first, '0');
       await tester.pumpAndSettle();
+      // Specific zero message now (under the field + in the error row),
+      // not the old combined "০ বা ঋণাত্মক" text.
       expect(
-        find.text('০ বা ঋণাত্মক মান দিয়ে হিসাব করা যাবে না — ধনাত্মক সংখ্যা দিন'),
-        findsOneWidget,
+        find.text('০ দেওয়া যাবে না — ধনাত্মক সংখ্যা দিন'),
+        findsWidgets,
       );
       // Stale values are cleared, not left behind.
       expect(fields[1].controller!.text, isEmpty);
       await tester.enterText(find.byType(TextField).first, '-5');
       await tester.pumpAndSettle();
       expect(
-        find.text('০ বা ঋণাত্মক মান দিয়ে হিসাব করা যাবে না — ধনাত্মক সংখ্যা দিন'),
-        findsOneWidget,
+        find.text('ঋণাত্মক মান দেওয়া যাবে না'),
+        findsWidgets,
       );
       expect(tester.takeException(), isNull);
       // A half-typed '1.2.3' is a different, clear message.
       await tester.enterText(find.byType(TextField).first, '1.2.3');
       await tester.pumpAndSettle();
-      expect(find.text('সঠিক সংখ্যা লিখুন — ইনপুটে শুধু সংখ্যা দিন'),
-          findsOneWidget);
+      expect(find.text('শুধু সংখ্যা লিখুন — অক্ষর বা চিহ্ন নয়'),
+          findsWidgets);
       expect(tester.takeException(), isNull);
     });
 
@@ -240,15 +242,15 @@ void main() {
     // PRIMARY action again — an Expanded button filling the bar, not
     // the small secondary button round 5 shrank it to. (The silent
     // auto-save still covers history; the manual button is the visible
-    // primary action.) FilledButton.tonalIcon builds a
+    // primary action.) FilledButton.icon builds a
     // _FilledButtonWithIcon subtype, so byType(FilledButton)
     // (exact-type match) cannot find it — match with `is` instead.
-    testWidgets('Expanded tonal "ইতিহাসে সংরক্ষণ করুন" button saves to history',
+    testWidgets('Expanded "সংরক্ষণ করুন" button saves to history',
         (tester) async {
       final container = await pumpCalc(tester, 'sp-strength');
       expect(container.read(historyProvider), isEmpty);
       final button = find.ancestor(
-        of: find.text('ইতিহাসে সংরক্ষণ করুন'),
+        of: find.text('সংরক্ষণ করুন'),
         matching: find.byWidgetPredicate((w) => w is FilledButton),
       );
       expect(button, findsOneWidget);
@@ -264,10 +266,15 @@ void main() {
           )).width));
       expect(find.descendant(of: button, matching: find.byIcon(Icons.history)),
           findsOneWidget);
-      await tester.tap(find.text('ইতিহাসে সংরক্ষণ করুন'));
+      await tester.tap(find.text('সংরক্ষণ করুন'));
       await tester.pumpAndSettle();
-      expect(find.text('ইতিহাসে সংরক্ষিত হয়েছে'), findsOneWidget);
+      // UX Phase 1: the confirmation is inline on the button now (its
+      // label flips to "Saved"), not a snackbar.
+      expect(find.text('সংরক্ষিত হয়েছে'), findsOneWidget);
       expect(container.read(historyProvider), hasLength(1));
+      // The inline state reverts after ~2 s.
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('সংরক্ষণ করুন'), findsOneWidget);
     });
 
     testWidgets('auto-save fires once per input set, then dedupes',
@@ -516,12 +523,12 @@ void main() {
       // The save row sits below the result + calculate cards now
       // (v1.0.21 reorder) — scroll it into view first.
       await tester.dragUntilVisible(
-        find.text('ইতিহাসে সংরক্ষণ করুন'),
+        find.text('সংরক্ষণ করুন'),
         find.byType(ListView),
         const Offset(0, -400),
       );
       await tester.pumpAndSettle();
-      expect(find.text('ইতিহাসে সংরক্ষণ করুন'), findsOneWidget);
+      expect(find.text('সংরক্ষণ করুন'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, '2000');
       await tester.pumpAndSettle();
       await tester.tap(find.text('রিসেট'));

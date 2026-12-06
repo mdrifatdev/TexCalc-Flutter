@@ -113,8 +113,17 @@ void main() {
       await tester.enterText(
           find.byKey(const ValueKey('searchTabField')), 'gsm');
       await tester.pumpAndSettle();
-      // 'GSM' appears in several calculator titles (Bn + En).
-      expect(find.textContaining('GSM'), findsWidgets);
+      // 'GSM' appears in several calculator titles (Bn + En) — but
+      // the keyword search now returns more results, so the Latin-GSM
+      // titles sit below the fold and only the Bn 'জিএসএম' titles are
+      // in the first viewport; scroll to reach a Latin one.
+      expect(find.textContaining('জিএসএম'), findsWidgets);
+      await tester.dragUntilVisible(
+        find.text('স্যাম্পল GSM'),
+        find.byType(ListView),
+        const Offset(0, -400),
+      );
+      expect(find.text('স্যাম্পল GSM'), findsOneWidget);
       expect(find.text('কোনো ফলাফল পাওয়া যায়নি'), findsNothing);
     });
 
@@ -136,7 +145,9 @@ void main() {
       await tester.enterText(
           find.byKey(const ValueKey('searchTabField')), 'gsm');
       await tester.pumpAndSettle();
-      expect(find.textContaining('GSM'), findsWidgets);
+      // Keyword search returns more results now, so the first viewport
+      // shows the Bn 'জিএসএম' titles (Latin-GSM titles are below it).
+      expect(find.textContaining('জিএসএম'), findsWidgets);
       await tester.enterText(find.byKey(const ValueKey('searchTabField')), '');
       await tester.pumpAndSettle();
       expect(find.text('ক্যালকুলেটরের নাম লিখে খুঁজুন'), findsOneWidget);

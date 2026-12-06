@@ -59,8 +59,8 @@ void main() {
         'major': 8,
         'minor': 20,
       }, {});
-      expect(results[0].labelEn, 'Defect Rate (%)');
-      expect(results[1].labelEn, 'DHU (%)');
+      expect(results[0].labelEn, 'Defect Rate');
+      expect(results[1].labelEn, 'DHU');
       // Total defects = 2 + 8 + 20 = 30 per 1000 inspected -> DHU 3%.
       // The page instead feeds "defective pieces" (15) into dhu(), so
       // DHU always equals the defect rate (1.5%).
@@ -71,7 +71,7 @@ void main() {
       final def = findCalculator('dy-liquor')!;
       final results = def.compute(
           {'water': 1000, 'fabric': 100, 'shade': 1.5}, {});
-      expect(results[1].labelEn, 'Water Required (L)');
+      expect(results[1].labelEn, 'Water Required');
       // Water Required is computed as fabric x (water / fabric) = water,
       // so the row can never say anything but the input back.
       expect(results[1].value, isNot('1000'));
@@ -90,7 +90,7 @@ void main() {
       };
       final light = def.compute({...base, 'owf': 2.0}, {});
       final dark = def.compute({...base, 'owf': 4.0}, {});
-      expect(light[2].labelEn, 'Soda Ash (g)');
+      expect(light[2].labelEn, 'Soda Ash');
       // Changing only the dye shade (2% -> 4% OWF) doubles the soda ash
       // dose (2000 g -> 4000 g). Soda ash is dosed by bath concentration
       // (g/L) or its own % owf — there is no soda input at all.
@@ -184,15 +184,21 @@ void main() {
       expect(item.enabled, isFalse);
     });
 
-    testWidgets('BUG aql: lot size 1 silently clears the result',
+    testWidgets('UX Phase 1: lot size 1 clears the stale result and shows the message',
         (tester) async {
       await pumpCalc(tester, 'tt-aql');
       final fields = _fields(tester);
       await tester.enterText(find.byWidget(fields[0]), '1');
       await tester.pump();
-      // getAqlResult returns null for lot < 2, so the result card just
-      // vanishes — no message tells the user the lot must be >= 2.
-      expect(find.byType(ResultCard), findsOneWidget);
+      // UX Phase 1, item 1: lot < 2 has no sampling plan, so the
+      // previous sample is GONE (no stale result) and the
+      // lot-too-small message takes the card's place (and sits under
+      // the lot field too).
+      expect(find.byType(ResultCard), findsNothing);
+      expect(
+          find.text(
+              'লট সাইজ কমপক্ষে ২ হতে হবে — ১ পিসের লটে স্যাম্পলিং হয় না'),
+          findsWidgets);
     });
 
     testWidgets('BUG count converter: mid-typing keeps stale converted values',

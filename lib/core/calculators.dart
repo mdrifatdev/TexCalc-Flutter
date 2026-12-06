@@ -1039,7 +1039,10 @@ final List<CalcDef> allCalculators = [
     ],
     compute: (v, _) => [
       r('ডিফেক্ট রেট (%)', 'Defect Rate (%)', TtqcFormulas.defectRate(v['defective']!, v['total']!), '%'),
-      r('DHU (%)', 'DHU (%)', TtqcFormulas.dhu(v['defective']!, v['total']!), '%'),
+      r('DHU (%)', 'DHU (%)',
+          TtqcFormulas.dhu(
+              v['critical']! + v['major']! + v['minor']!, v['total']!),
+          '%'),
       r('Weighted DHU (%)', 'Weighted DHU (%)',
           TtqcFormulas.weightedDhu(v['critical']!, v['major']!, v['minor']!, v['total']!), '%'),
       r('পাস রেট (%)', 'Pass Rate (%)',

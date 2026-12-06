@@ -491,7 +491,7 @@ Widget _menuRow({
 
 // ─── Home tab: minimal dashboard + compact category grid ────────────────────
 // Restrained header (greeting + one-line subtitle, 24dp gap above the
-// greeting, no heavy hero), a flat stat strip (one row: the "৬৩
+// greeting, no heavy hero), a flat stat strip (one row: the "৬৭
 // ক্যালকুলেটর" chip at its natural width + a compact green "অফলাইন"
 // badge beside it; the "১২ বিভাগসমূহ" chip was dropped in round 3 — the
 // categories are visible just below),
@@ -601,7 +601,7 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
                     ?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: ExpressiveSpacing.md),
-              // Flat stat strip, ONE row (round 4): the "৬৩ ক্যালকুলেটর"
+              // Flat stat strip, ONE row (round 4): the "৬৭ ক্যালকুলেটর"
               // chip at its natural width plus the compact "অফলাইন"
               // badge beside it, so the Popular section moves up. The
               // full "অফলাইনে কাজ করে" badge (≈201dp) could never share
@@ -1056,7 +1056,7 @@ Widget _filterOption(
 /// Small "offline" badge beside the stat chip: a green check +
 /// "অফলাইন" (Bn) / "Offline" (En) on a subtle green tint. Round 4
 /// shortened the label from "অফলাইনে কাজ করে" / "Works offline" so the
-/// badge fits in the same row as the "৬৩ ক্যালকুলেটর" chip (≈95dp
+/// badge fits in the same row as the "৬৭ ক্যালকুলেটর" chip (≈95dp
 /// instead of ≈201dp); the full wording still lives on the intro page
 /// (offlineWorks) and in the one-time offline snackbar (offlineMsg).
 Widget _offlineBadge(BuildContext context, bool isBn) {
@@ -1159,7 +1159,7 @@ class _StaggeredRise extends StatelessWidget {
   }
 }
 
-// ─── Search tab: dedicated live search over all 63 calculators ──────────
+// ─── Search tab: dedicated live search over all 67 calculators ──────────
 // Same matching as the Home search field (shared searchCalculators), same
 // clear (X) affordance and guided no-results EmptyState, plus the same
 // category filter. Tapping a result opens that calculator; the field

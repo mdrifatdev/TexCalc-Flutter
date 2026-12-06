@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/providers.dart';
 import 'pages/calculator_page.dart';
 import 'pages/category_page.dart';
+import 'pages/costing_pages.dart';
 import 'pages/home_page.dart';
 import 'pages/intro_page.dart';
 import 'pages/knowledge_base_page.dart';
@@ -32,6 +33,18 @@ GoRouter buildRouter(
       GoRoute(
         path: '/knowledge',
         builder: (context, state) => const KnowledgeBasePage(),
+      ),
+      GoRoute(
+        path: '/smv-ops',
+        builder: (context, state) => SmvBreakdownPage(
+          initialInputs: state.extra as Map<String, String>?,
+        ),
+      ),
+      GoRoute(
+        path: '/cost-sheet',
+        builder: (context, state) => CostSheetPage(
+          initialInputs: state.extra as Map<String, String>?,
+        ),
       ),
       GoRoute(
         path: '/category/:id',

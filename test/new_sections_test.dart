@@ -162,8 +162,8 @@ void main() {
       expect(calculatorsForCategory('ie').length, 5);
       expect(categories.length, 12);
     });
-    test('63 calculators with unique ids', () {
-      expect(allCalculators.length, 63);
+    test('67 calculators with unique ids', () {
+      expect(allCalculators.length, 67);
       final ids = allCalculators.map((c) => c.id).toSet();
       expect(ids.length, allCalculators.length);
     });

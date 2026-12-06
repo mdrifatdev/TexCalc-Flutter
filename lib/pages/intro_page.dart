@@ -1,6 +1,6 @@
 // First-run intro: 3 small screens shown ONCE on first launch, skippable.
 // Page 1 welcomes and offers the LANGUAGE choice (Bangla/English —
-// applied immediately). Page 2 shows what the app does (63 calculators,
+// applied immediately). Page 2 shows what the app does (67 calculators,
 // live results, works offline). Page 3 shows how to use it (search, star,
 // history) and a "শুরু করুন" button. The parent (main.dart) gates it on
 // the 'texcalc-intro-seen' flag and calls [onFinished] to mark it seen
@@ -118,7 +118,7 @@ class _IntroPageState extends ConsumerState<IntroPage> {
                       children: [
                         const SizedBox(height: 24),
                         _featureRow(context, Icons.calculate,
-                            '${isBn ? '৬৩' : '63'} ${tr('calculators', isBn)}'),
+                            '${isBn ? '৬৭' : '67'} ${tr('calculators', isBn)}'),
                         const SizedBox(height: 12),
                         _featureRow(
                             context,

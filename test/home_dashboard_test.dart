@@ -1,6 +1,6 @@
 // Widget tests for the minimal dashboard Home tab after the 2026-12-04/05
 // design-feedback rounds: 24dp header gap, 22px greeting, one-row stat
-// strip ("৬৩ ক্যালকুলেটর" chip at its natural width + the compact
+// strip ("৬৭ ক্যালকুলেটর" chip at its natural width + the compact
 // "অফলাইন" badge beside it; the "১২ বিভাগসমূহ" chip was dropped in
 // round 3), a single ⋮ AppBar menu holding language + dark mode +
 // feedback (the full subtitle never truncates), Popular calculators
@@ -167,12 +167,12 @@ void main() {
 
     for (final brightness in [Brightness.dark, Brightness.light]) {
       testWidgets(
-          'chips: 63 chip + compact offline badge share ONE row ($brightness)',
+          'chips: 67 chip + compact offline badge share ONE row ($brightness)',
           (tester) async {
         await pumpHome(tester, brightness: brightness);
         expect(find.text('স্বাগতম'), findsOneWidget);
         expect(find.text('আজ কী হিসাব করবেন?'), findsOneWidget);
-        expect(find.text('63 ক্যালকুলেটর'), findsOneWidget);
+        expect(find.text('67 ক্যালকুলেটর'), findsOneWidget);
         expect(find.text('12 বিভাগসমূহ'), findsNothing);
         // Compact badge label (round 4): the full "অফলাইনে কাজ করে"
         // (≈201dp) could never share a row with the chip (≈210dp) on a
@@ -181,7 +181,7 @@ void main() {
         expect(find.text('অফলাইনে কাজ করে'), findsNothing);
         // Same row: chip and badge share a vertical centre, and the
         // badge sits to the RIGHT of the chip (not below the search bar).
-        final chipCenter = tester.getCenter(find.text('63 ক্যালকুলেটর'));
+        final chipCenter = tester.getCenter(find.text('67 ক্যালকুলেটর'));
         final badgeCenter = tester.getCenter(find.text('অফলাইন'));
         expect(badgeCenter.dy, closeTo(chipCenter.dy, 2.0),
             reason: 'chip and badge must share one row in $brightness');
@@ -190,9 +190,9 @@ void main() {
         // The chip label fits at its full 12px size: its FittedBox is
         // exactly the text's natural width (171.5dp), i.e. no scale-down.
         final box = find.ancestor(
-            of: find.text('63 ক্যালকুলেটর'), matching: find.byType(FittedBox));
+            of: find.text('67 ক্যালকুলেটর'), matching: find.byType(FittedBox));
         expect(tester.getSize(box).width, closeTo(171.5, 0.5),
-            reason: '63 ক্যালকুলেটর must fit at full size in $brightness');
+            reason: '67 ক্যালকুলেটর must fit at full size in $brightness');
         final badgePara =
             tester.renderObject<RenderParagraph>(find.text('অফলাইন'));
         expect(badgePara.didExceedMaxLines, isFalse,
@@ -204,19 +204,19 @@ void main() {
         'chip + badge row fits on a narrow 360dp phone without truncation',
         (tester) async {
       await pumpHome(tester, size: const Size(360, 800));
-      expect(find.text('63 ক্যালকুলেটর'), findsOneWidget);
+      expect(find.text('67 ক্যালকুলেটর'), findsOneWidget);
       expect(find.text('12 বিভাগসমূহ'), findsNothing);
       expect(find.text('অফলাইন'), findsOneWidget);
       expect(find.text('অফলাইনে কাজ করে'), findsNothing);
       // One row at 360dp: same vertical centre, badge right of the chip.
-      final chipCenter = tester.getCenter(find.text('63 ক্যালকুলেটর'));
+      final chipCenter = tester.getCenter(find.text('67 ক্যালকুলেটর'));
       final badgeCenter = tester.getCenter(find.text('অফলাইন'));
       expect(badgeCenter.dy, closeTo(chipCenter.dy, 2.0));
       expect(badgeCenter.dx, greaterThan(chipCenter.dx));
       final box = find.ancestor(
-          of: find.text('63 ক্যালকুলেটর'), matching: find.byType(FittedBox));
+          of: find.text('67 ক্যালকুলেটর'), matching: find.byType(FittedBox));
       expect(tester.getSize(box).width, closeTo(171.5, 0.5),
-          reason: '63 ক্যালকুলেটর must fit at full size at 360dp');
+          reason: '67 ক্যালকুলেটর must fit at full size at 360dp');
       final badgePara =
           tester.renderObject<RenderParagraph>(find.text('অফলাইন'));
       expect(badgePara.didExceedMaxLines, isFalse,

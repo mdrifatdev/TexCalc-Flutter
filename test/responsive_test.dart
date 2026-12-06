@@ -566,7 +566,7 @@ void main() {
           size: const Size(320, 640), textScale: 2.0);
       expect(textTruncated(tester, find.text('অফলাইন')), isFalse,
           reason: 'offline badge truncated at 320dp @2.0x');
-      expect(textTruncated(tester, find.text('63 ক্যালকুলেটর')), isFalse,
+      expect(textTruncated(tester, find.text('67 ক্যালকুলেটর')), isFalse,
           reason: 'stat chip truncated at 320dp @2.0x');
       expectNoOverflow(tester, 'chips 320dp @2.0x');
     });

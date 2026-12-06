@@ -87,8 +87,8 @@ void main() {
   });
 
   group('Registry', () {
-    test('63 calculators with unique ids', () {
-      expect(allCalculators.length, 63);
+    test('67 calculators with unique ids', () {
+      expect(allCalculators.length, 67);
       final ids = allCalculators.map((c) => c.id).toSet();
       expect(ids.length, allCalculators.length);
     });
@@ -104,7 +104,7 @@ void main() {
     });
     test('category counts after adding the 5 calculators', () {
       expect(calculatorsForCategory('spinning').length, 11);
-      expect(calculatorsForCategory('garments').length, 7);
+      expect(calculatorsForCategory('garments').length, 11);
       expect(calculatorsForCategory('dyeing').length, 6);
     });
   });

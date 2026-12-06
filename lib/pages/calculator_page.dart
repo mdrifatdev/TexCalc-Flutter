@@ -15,6 +15,7 @@ import '../core/localization.dart';
 import '../core/providers.dart';
 import '../core/share_text.dart';
 import '../core/validation.dart';
+import '../pages/costing_pages.dart';
 import '../widgets/widgets.dart';
 
 /// Stable dedupe key for an input set (sorted "key=value" pairs), so
@@ -38,7 +39,8 @@ bool _compactKeyboardChrome(BuildContext context) =>
 
 /// Generic calculator page: renders any [CalcDef] — inputs, formula,
 /// Calculate button, result card (with copy) and history saving.
-/// Special ids route to [CountConverterPage], [AqlPage] and [UnitConverterPage].
+/// Special ids route to [CountConverterPage], [AqlPage],
+/// [UnitConverterPage] and [SmvBreakdownPage].
 class CalculatorPage extends ConsumerStatefulWidget {
   const CalculatorPage({super.key, required this.calcId, this.initialInputs});
   final String calcId;
@@ -500,6 +502,9 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
     }
     if (def.special == 'aql') {
       return AqlPage(initialInputs: widget.initialInputs);
+    }
+    if (def.special == 'smv-ops') {
+      return SmvBreakdownPage(initialInputs: widget.initialInputs);
     }
     if (def.special == 'unit') return const UnitConverterPage();
     // The generic page's live calculation targets this definition.

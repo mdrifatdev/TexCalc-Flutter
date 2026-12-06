@@ -3,6 +3,7 @@
 // Bangla/English names. Each entry carries its inputs, its formula
 // text and a compute function that uses the ported formulas.
 
+import 'costing.dart';
 import 'formulas.dart';
 import 'validation.dart';
 
@@ -75,7 +76,8 @@ class CalcDef {
   final List<CalcInput> inputs;
   final List<CalcChoiceInput> choices;
   final ComputeFn compute;
-  /// 'count' | 'aql' | 'unit' for the special interactive pages, '' otherwise.
+  /// 'count' | 'aql' | 'unit' | 'smv-ops' for the special interactive
+  /// pages, '' otherwise.
   final String special;
   /// Plain-language explanation of the formula, shown under the formula
   /// lines in the collapsible FormulaBox. [formulaNotesBn]/[formulaNotesEn]
@@ -1088,6 +1090,132 @@ final List<CalcDef> allCalculators = [
     },
   ),
 
+  // ── Garments costing + SMV (v1.0.32) ─────────────────────────────────────
+  // Pure-Dart engine: lib/core/costing.dart. These four are the NEW
+  // calculators — line efficiency / target / pieces-per-hour / manpower
+  // and single-operation SMV are NOT duplicated here; they already
+  // exist (gm-efficiency, gm-target, ie-manpower, ie-line-balance,
+  // ie-smv) and are linked from relatedCrossLinks below instead.
+  const CalcDef(
+    id: 'gm-smv-ops', category: 'garments',
+    titleBn: 'SMV অপারেশন ব্রেকডাউন', titleEn: 'SMV Operation Breakdown',
+    formulaBn: 'মৌলিক সময় = পর্যবেক্ষিত সময় × রেটিং ÷ ১০০  •  SMV = মৌলিক সময় × (১ + ভাতা ÷ ১০০)  •  পোশাকের SMV = সব অপারেশনের SMV-এর যোগফল',
+    formulaEn: 'Basic time = Observed time × Rating / 100  •  SMV = Basic time × (1 + Allowance / 100)  •  Garment SMV = sum of all operation SMVs',
+    formulaNoteBn: 'একটি পোশাকের প্রতিটি অপারেশনের SMV আলাদা করে বের করে যোগ করা হয় — বোতলনেক অপারেশন (সবচেয়ে বড় SMV) লাইনের গতি ঠিক করে। এই ক্যালকুলেটরটি অপারেশন তালিকার পাতা খোলে, যেখানে অপারেশন যোগ/বাদ দেওয়া যায়। একটিমাত্র অপারেশনের SMV-এর জন্য IE বিভাগের SMV ও SAM দেখুন। উৎস: Textile School — SMV/SAM Calculator; LeanSuite — SMV and SAM in Garments।',
+    formulaNoteEn: 'Each operation of a garment gets its own SMV and they are added up — the bottleneck operation (largest SMV) sets the pace of the line. This calculator opens the operation-list page, where operations can be added or removed. For a single operation’s SMV, see SMV & SAM in the IE section. Source: Textile School — SMV/SAM Calculator; LeanSuite — SMV and SAM in Garments.',
+    inputs: [], special: 'smv-ops',
+    compute: _noop,
+  ),
+  CalcDef(
+    id: 'gm-cm-salary', category: 'garments',
+    titleBn: 'সিএম কস্টিং — বেতন থেকে CM খরচ', titleEn: 'CM Costing from Salary — Salary-Derived CM',
+    formulaBn: 'প্রতি মিনিট খরচ = মাসিক বেতন ÷ (কর্মদিবস × দৈনিক মিনিট)  •  প্রতি পিস CM = SMV × প্রতি মিনিট খরচ ÷ দক্ষতা  •  ওভারহেডসহ: প্রতি পিস CM × (১ + ওভারহেড ÷ ১০০)  •  প্রতি ডজন CM = প্রতি পিস CM × ১২',
+    formulaEn: 'Cost per minute = Monthly salary / (Working days × Minutes per day)  •  CM per piece = SMV × Cost per minute / Efficiency  •  With overhead: CM per piece × (1 + Overhead / 100)  •  CM per dozen = CM per piece × 12',
+    formulaNoteBn: 'বেতন থেকে বের করা, দক্ষতা দিয়ে সমন্বয় করা CM — gm-costing-এর সরল SAM × মিনিট রেট পদ্ধতি থেকে আলাদা: এখানে CM আসে অপারেটরের মাসিক বেতন ও লাইনের এফিশিয়েন্সি থেকে, আর ওভারহেড আলাদা শতাংশ হিসেবে যোগ করা যায়। দক্ষতা ১০০%-এর বেশি হতে পারে না। উৎস: TextileNotes — CM Cost Calculation; Online Clothing Study — Standard Minute Rate।',
+    formulaNoteEn: 'Salary-derived, efficiency-adjusted CM — distinct from gm-costing’s simple SAM × minute-rate method: here the CM comes from the operator’s monthly salary and the line efficiency, with overhead as a separate percentage. Efficiency cannot exceed 100%. Source: TextileNotes — CM Cost Calculation; Online Clothing Study — Standard Minute Rate.',
+    hasMainResult: false,
+    inputs: const [
+      CalcInput(key: 'smv', labelBn: 'SMV', labelEn: 'SMV', unit: 'min', defaultValue: 12),
+      CalcInput(key: 'salary', labelBn: 'মাসিক বেতন', labelEn: 'Monthly Salary', defaultValue: 15000),
+      CalcInput(key: 'days', labelBn: 'কর্মদিবস', labelEn: 'Working Days', defaultValue: 26),
+      CalcInput(key: 'minutes', labelBn: 'কাজের মিনিট', labelEn: 'Working Minutes', defaultValue: 480),
+      CalcInput(key: 'eff', labelBn: 'এফিশিয়েন্সি', labelEn: 'Efficiency', unit: '%', defaultValue: 65),
+      CalcInput(key: 'overhead', labelBn: 'ওভারহেড', labelEn: 'Overhead', unit: '%', defaultValue: 0),
+    ],
+    compute: (v, _) {
+      final cpm = labourCostPerMinute(
+          monthlySalaryPerOperator: v['salary']!,
+          workingDaysPerMonth: v['days']!.toInt(),
+          workingMinutesPerDay: v['minutes']!);
+      final cm = cmPerPiece(
+          smvMin: v['smv']!,
+          costPerMinute: cpm,
+          efficiencyPct: v['eff']!,
+          overheadPct: v['overhead']!);
+      return [
+        r('প্রতি মিনিট খরচ', 'Cost per Minute', cpm),
+        r('CM প্রতি পিস', 'CM per Piece', cm),
+        r('CM প্রতি ডজন', 'CM per Dozen', cmPerDozen(cm)),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'gm-fob', category: 'garments',
+    titleBn: 'এফওবি কস্টিং — FOB খরচ', titleEn: 'FOB Costing — FOB Price',
+    formulaBn: 'মোট খরচ = ফেব্রিক + ট্রিমস + CM + ওয়াশিং + টেস্টিং + ওভারহেড  •  প্রতি পিস FOB = মোট খরচ × (১ + লাভ ÷ ১০০) × (১ + কমিশন ÷ ১০০)  •  প্রতি ডজন FOB = প্রতি পিস FOB × ১২',
+    formulaEn: 'Total cost = Fabric + Trims + CM + Washing + Testing + Overhead  •  FOB per piece = Total cost × (1 + Profit / 100) × (1 + Commission / 100)  •  FOB per dozen = FOB per piece × 12',
+    formulaNoteBn: 'ক্রমিক নিয়ম: প্রথমে মোট খরচের ওপর লাভ ধরা হয়, তারপর লাভসহ মোটের ওপর কমিশন ধরা হয় — লাভ ও কমিশন একসঙ্গে চূড়ান্ত দামের শতাংশ হিসেবে ধরা হয় না। খরচের লাইন ধরে ধরে সম্পাদনা করতে চাইলে কস্ট শিট পাতা ব্যবহার করুন (SMV ব্রেকডাউন পাতার লিংক থেকে খোলে)। উৎস: Textile Merchandising — FOB Cost Sheet; Zenivic — FOB Costing Calculator।',
+    formulaNoteEn: 'Sequential convention: profit is applied on the total cost first, then commission is applied on the profit-included total — profit and commission are NOT taken together as percentages of the final FOB price. To edit the cost lines one by one, use the Cost Sheet page (linked from the SMV breakdown page). Source: Textile Merchandising — FOB Cost Sheet; Zenivic — FOB Costing Calculator.',
+    hasMainResult: false,
+    inputs: const [
+      CalcInput(key: 'fabric', labelBn: 'ফ্যাব্রিক খরচ', labelEn: 'Fabric Cost', defaultValue: 200),
+      CalcInput(key: 'trims', labelBn: 'ট্রিমস খরচ', labelEn: 'Trims Cost', defaultValue: 30),
+      CalcInput(key: 'cm', labelBn: 'CM খরচ', labelEn: 'CM Cost', defaultValue: 22),
+      CalcInput(key: 'washing', labelBn: 'ওয়াশিং খরচ', labelEn: 'Washing Cost', defaultValue: 15),
+      CalcInput(key: 'testing', labelBn: 'টেস্টিং খরচ', labelEn: 'Testing Cost', defaultValue: 5),
+      CalcInput(key: 'overhead', labelBn: 'ওভারহেড খরচ', labelEn: 'Overhead Cost', defaultValue: 10),
+      CalcInput(key: 'profit', labelBn: 'লাভ', labelEn: 'Profit', unit: '%', defaultValue: 10),
+      CalcInput(key: 'commission', labelBn: 'কমিশন', labelEn: 'Commission', unit: '%', defaultValue: 5),
+    ],
+    compute: (v, _) {
+      final fob = FobInput(
+        fabricCost: v['fabric']!,
+        trimsCost: v['trims']!,
+        cmCost: v['cm']!,
+        washingCost: v['washing']!,
+        testingCost: v['testing']!,
+        overheadCost: v['overhead']!,
+        profitPct: v['profit']!,
+        commissionPct: v['commission']!,
+      );
+      final perPiece = fob.fobPerPiece;
+      return [
+        r('মোট খরচ', 'Total Cost', fob.totalCost),
+        r('FOB প্রতি পিস', 'FOB per Piece', perPiece),
+        r('FOB প্রতি ডজন', 'FOB per Dozen', fobPerDozen(perPiece)),
+      ];
+    },
+  ),
+  CalcDef(
+    id: 'gm-fabric-tshirt', category: 'garments',
+    titleBn: 'টি-শার্ট ফ্যাব্রিক খরচ — কনসাম্পশন ও কস্টিং', titleEn: 'T-Shirt Fabric Consumption & Cost',
+    formulaBn: 'মার্কার দৈর্ঘ্য = বডি দৈর্ঘ্য + হাতার দৈর্ঘ্য  •  খরচ (মিটার) = মার্কার দৈর্ঘ্য × পুরো বুকের প্রস্থ ÷ ফেব্রিক প্রস্থ × (১ + অপচয় ÷ ১০০)  •  ওজন (কেজি) = খরচ × ফেব্রিক প্রস্থ × GSM ÷ ১০০০  •  মূল্য = ওজন × প্রতি কেজি দাম',
+    formulaEn: 'Marker length = Body length + Sleeve length  •  Consumption (m) = Marker length × Full chest width / Fabric width × (1 + Wastage / 100)  •  Weight (kg) = Consumption × Fabric width × GSM / 1000  •  Cost = Weight × Price per kg',
+    formulaNoteBn: '⚠️ অর্ধেক বুকের প্রস্থ দিতে হয় — স্পেসিফিকেশন শিটে সাধারণত অর্ধেক বুক (হাফ চেস্ট) লেখা থাকে। এই ক্যালকুলেটর আপনার দেওয়া অর্ধেক বুককে নিজে থেকে ২ দিয়ে গুণ করে পুরো বুকের প্রস্থ বানায় (সামনে + পেছনে), তারপর হিসাব করে। অর্ধেক বুক না গুণলে উত্তর অর্ধেক হয়ে যেত। gm-consumption-এর আয়তক্ষেত্র + মার্কার-এফিশিয়েন্সি পদ্ধতি থেকে আলাদা — এটি বডি-ব্লক (মার্কার দৈর্ঘ্য) পদ্ধতি। সেলাই ও হেম অ্যালাউন্স আলাদা ধরা হয় না — সেগুলো অপচয় শতাংশের ভেতরে ধরা আছে। উৎস: Textile Merchandising — Knit T-Shirt Fabric Consumption; TextileNotes — T-Shirt Fabric Consumption Calculator।',
+    formulaNoteEn: '⚠️ Enter HALF chest width — spec sheets usually give half chest. This calculator doubles your half chest itself (front + back) to get the full chest width before calculating. Forgetting to double would halve the answer. This is the body-block (marker-length) method, distinct from gm-consumption’s rectangle + marker-efficiency method. Seam and hem allowances are not added separately — they are absorbed into the wastage percentage. Source: Textile Merchandising — Knit T-Shirt Fabric Consumption; TextileNotes — T-Shirt Fabric Consumption Calculator.',
+    hasMainResult: false,
+    inputs: const [
+      CalcInput(key: 'body', labelBn: 'বডি দৈর্ঘ্য', labelEn: 'Body Length', unit: 'cm', defaultValue: 70),
+      CalcInput(key: 'sleeve', labelBn: 'হাতার দৈর্ঘ্য', labelEn: 'Sleeve Length', unit: 'cm', defaultValue: 20),
+      CalcInput(key: 'halfChest', labelBn: 'অর্ধেক বুকের প্রস্থ', labelEn: 'Half Chest Width', unit: 'cm', defaultValue: 55),
+      CalcInput(key: 'width', labelBn: 'ফ্যাব্রিক প্রস্থ', labelEn: 'Fabric Width', unit: 'cm', defaultValue: 150),
+      CalcInput(key: 'gsm', labelBn: 'GSM', labelEn: 'GSM', unit: 'g/m²', defaultValue: 180),
+      CalcInput(key: 'price', labelBn: 'প্রতি কেজি দাম', labelEn: 'Price per Kg', unit: 'per kg', defaultValue: 350),
+      CalcInput(key: 'wastage', labelBn: 'অপচয়', labelEn: 'Wastage', unit: '%', defaultValue: 10),
+    ],
+    compute: (v, _) {
+      // HALF chest in, FULL chest to the engine: the engine takes the
+      // full chest width (front + back), so the UI doubles it here.
+      // Entering half chest straight into the engine would halve the
+      // answer — this doubling is the error trap the formula note warns
+      // about.
+      final fc = fabricConsumption(
+        bodyLengthCm: v['body']!,
+        sleeveLengthCm: v['sleeve']!,
+        chestWidthCm: v['halfChest']! * 2,
+        fabricWidthCm: v['width']!,
+        gsm: v['gsm']!,
+        pricePerKg: v['price']!,
+        wastagePct: v['wastage']!,
+      );
+      return [
+        r('কনসাম্পশন', 'Consumption', fc.consumptionM, 'm'),
+        r('ওজন', 'Weight', fc.weightKg, 'kg'),
+        r('ফ্যাব্রিক খরচ', 'Fabric Cost', fc.cost),
+      ];
+    },
+  ),
+
   // ── TTQC ─────────────────────────────────────────────────────────────────
   const CalcDef(
     id: 'tt-aql', category: 'ttqc',
@@ -1769,7 +1897,7 @@ List<CalcDef> searchCalculators(String query, {String? categoryId}) {
 /// The searchable text for one calculator: titles, id, category
 /// (id + Bn/En title + Bn/En description), formula text and every input
 /// (key, Bn/En label, unit). Built on the fly —
-/// 63 calculators is small, and the registry never changes at runtime.
+/// 67 calculators is small, and the registry never changes at runtime.
 String _searchHaystack(CalcDef c) {
   final cat = categories.firstWhere((k) => k.id == c.category,
       orElse: () => categories.first);
@@ -1811,6 +1939,17 @@ const Map<String, List<String>> relatedCrossLinks = {
   'co-unit': ['sp-count', 'wv-gsm'],
   'sp-sample-count': ['sp-count', 'tt-sample-gsm'],
   'tt-sample-gsm': ['sp-sample-count', 'wv-gsm'],
+  // Garments costing + SMV: SMV breakdown ↔ single-op SMV ↔
+  // salary-derived CM ↔ FOB; T-shirt fabric ↔ marker consumption ↔
+  // fabric costing. Line efficiency / target / manpower are NOT
+  // duplicated — they are reached through the same-category fill.
+  'gm-smv-ops': ['ie-smv', 'gm-cm-salary', 'gm-fob'],
+  'ie-smv': ['gm-smv-ops', 'gm-cm-salary'],
+  'gm-cm-salary': ['gm-smv-ops', 'ie-smv', 'gm-fob'],
+  'gm-fob': ['gm-cm-salary', 'gm-smv-ops', 'gm-fabric-tshirt'],
+  'gm-fabric-tshirt': ['gm-consumption', 'gm-fabric-cost'],
+  'gm-consumption': ['gm-fabric-tshirt', 'gm-fabric-cost'],
+  'gm-fabric-cost': ['gm-fabric-tshirt', 'gm-consumption'],
 };
 
 List<CalcDef> relatedCalculators(String calcId, {int max = 4}) {

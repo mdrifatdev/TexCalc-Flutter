@@ -311,8 +311,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
-      // The feature row hardcodes '৬৩' — in English it must read '63'.
-      expect(find.textContaining('৬৩'), findsNothing);
+      // The feature row hardcodes '৬৭' — in English it must read '67'.
+      expect(find.textContaining('৬৭'), findsNothing);
     });
 
     test('BUG i18n: feedback mail subject is Bangla even for English users',

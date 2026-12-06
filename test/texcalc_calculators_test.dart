@@ -110,8 +110,8 @@ void main() {
   });
 
   group('Registry', () {
-    test('63 calculators with unique ids', () {
-      expect(allCalculators.length, 63);
+    test('67 calculators with unique ids', () {
+      expect(allCalculators.length, 67);
       final ids = allCalculators.map((c) => c.id).toSet();
       expect(ids.length, allCalculators.length);
     });

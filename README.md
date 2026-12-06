@@ -1,6 +1,6 @@
 # TexCalc
 
-Bilingual (Bangla / English) textile calculator for Android & iOS — 63 calculators across 12 categories, fully offline. Flutter rebuild of [mdrifatdev/TexCalc](https://github.com/mdrifatdev/TexCalc).
+Bilingual (Bangla / English) textile calculator for Android & iOS — 67 calculators across 12 categories, fully offline. Flutter rebuild of [mdrifatdev/TexCalc](https://github.com/mdrifatdev/TexCalc).
 
 ## Install
 
@@ -8,7 +8,7 @@ Download the latest APK from [Releases](https://github.com/mdrifatdev/TexCalc-Fl
 
 ## What it does
 
-- **63 calculators** — Spinning, Weaving, Knitting, Dyeing, Garments, TTQC, Finishing, Printing, IE, Spinning Prep, Weaving Prep, Converters
+- **67 calculators** — Spinning, Weaving, Knitting, Dyeing, Garments, TTQC, Finishing, Printing, IE, Spinning Prep, Weaving Prep, Converters
 - **Count Converter** — Ne, Tex, Denier, Nm, all live and bidirectional
 - **AQL Sampling** — ISO 2859-1, sample size + Accept/Reject verdict
 - **Live results** — answers update as you type; save to history, share, copy

@@ -144,10 +144,13 @@ void main() {
           if (input.unit.isNotEmpty) withUnit++;
         }
       }
-      // 208 of 305 inputs now carry a unit suffix (was 205 of 305;
+      // 220 of 317 inputs now carry a unit suffix (was 208 of 305;
       // v1.0.30 added m/day to Actual/Target Production and h to
-      // Hours/day on wv-efficiency — screenshot feedback, item 4).
-      expect(withUnit, 208);
+      // Hours/day on wv-efficiency — screenshot feedback, item 4;
+      // the garments costing round added 12 more: SMV/min + Eff%/OH%
+      // on gm-cm-salary, Profit%/Commission% on gm-fob, and cm/cm/cm/
+      // cm/g/m²/per kg/% on gm-fabric-tshirt).
+      expect(withUnit, 220);
     });
 
     test('Roll Length follows the rule; notes stay in the label', () {

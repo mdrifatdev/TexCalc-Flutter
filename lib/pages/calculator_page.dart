@@ -631,13 +631,15 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
             ),
           ),
           // Thumb-zone action bar: pinned at the bottom, full width
-          // (mobile-app-ui-design skill). Round 5: the manual save is
-          // a SMALL secondary (tonal) button now — the silent
-          // debounced auto-save already saves valid results to
-          // history, so the manual button no longer needs to dominate
-          // the bar. Reset keeps its outlined style. Landscape +
-          // keyboard: the bar compacts (6dp padding) so the input list
-          // keeps some room (see _compactKeyboardChrome).
+          // (mobile-app-ui-design skill). v1.0.30 (screenshot feedback,
+          // item 2): the manual save is the PRIMARY action again — an
+          // Expanded button, not the small right-shifted tonal button
+          // round 5 shrank it to (on wide phones the Flexible button
+          // left a dead gap before Reset, and the long Bangla label
+          // scaled down inside the narrow button). Reset stays a small
+          // outlined button on the right. Landscape + keyboard: the
+          // bar compacts (6dp padding) so the input list keeps some
+          // room (see _compactKeyboardChrome).
           Container(
             padding: _compactKeyboardChrome(context)
                 ? const EdgeInsets.fromLTRB(16, 6, 16, 6)
@@ -649,9 +651,8 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
             child: SafeArea(
               top: false,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Flexible(
+                  Expanded(
                     child: PressableScale(
                       child: FilledButton.tonalIcon(
                         onPressed: () => _calculate(def, isBn),
@@ -1088,13 +1089,13 @@ class _CountConverterPageState extends ConsumerState<CountConverterPage> {
             ),
           ],
           const SizedBox(height: 16),
-          // Round 5: the manual save is a small secondary (tonal)
-          // button — the silent debounced auto-save already saves
-          // valid values to history.
+          // v1.0.30 (screenshot feedback, item 2): same bar as the
+          // generic page — Expanded Save is the primary action, Reset
+          // small on the right. (Round 5 had shrunk Save to a small
+          // secondary button here too.)
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Flexible(
+              Expanded(
                 child: PressableScale(
                   child: FilledButton.tonalIcon(
                     onPressed: () {
@@ -1660,13 +1661,13 @@ class _AqlPageState extends ConsumerState<AqlPage> {
             ],
           ),
           const SizedBox(height: 16),
-          // Round 5: the manual save is a small secondary (tonal)
-          // button — the silent debounced auto-save already saves
-          // valid values to history.
+          // v1.0.30 (screenshot feedback, item 2): same bar as the
+          // generic page — Expanded Save is the primary action, Reset
+          // small on the right. (Round 5 had shrunk Save to a small
+          // secondary button here too.)
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Flexible(
+              Expanded(
                 child: PressableScale(
                   child: FilledButton.tonalIcon(
                       onPressed: () => _calculate(isBn),

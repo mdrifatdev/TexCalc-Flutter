@@ -440,14 +440,22 @@ final List<CalcDef> allCalculators = [
   CalcDef(
     id: 'wv-efficiency', category: 'weaving',
     titleBn: 'এফিশিয়েন্সি ও প্রডাকশন', titleEn: 'Efficiency & Production',
-    formulaBn: 'Loom Eff% = Actual / Target × 100  •  Production (m/day) = (PPM × 60 × Hrs × Eff%) / PPI × 0.0254  •  Picks/min ≤ Loom RPM',
-    formulaEn: 'Loom Eff% = Actual / Target × 100  •  Production (m/day) = (PPM × 60 × Hrs × Eff%) / PPI × 0.0254  •  Picks/min ≤ Loom RPM',
+    // v1.0.30 (screenshot feedback, item 6): the old card omitted ÷100
+    // and never showed the Picks/min derivation — plugging Eff% = 90
+    // literally into "(PPM × 60 × Hrs × Eff%) / PPI × 0.0254" gives
+    // 8,229.6 instead of 82.3. The MATH was already right (see
+    // WeavingFormulas.productionMeterDay / picksPerMinute); only the
+    // card text was wrong. Both derivations are now shown, with ÷100.
+    formulaBn: 'Loom Eff% = Actual / Target × 100  •  Picks/min = Loom RPM × Eff% ÷ 100 (≤ Loom RPM)  •  Production (m/day) = (PPM × 60 × Hrs × Eff% ÷ 100) / PPI × 0.0254',
+    formulaEn: 'Loom Eff% = Actual / Target × 100  •  Picks/min = Loom RPM × Eff% ÷ 100 (≤ Loom RPM)  •  Production (m/day) = (PPM × 60 × Hrs × Eff% ÷ 100) / PPI × 0.0254',
+    formulaNoteBn: 'Eff% ÷ 100 দিয়ে ভগ্নাংশে নিন — Eff% = 90 সরাসরি বসালে Production ১০০ গুণ বেশি আসে (৮,২২৯.৬)।',
+    formulaNoteEn: 'Divide Eff% by 100 first — plugging Eff% = 90 directly gives a production 100× too big (8,229.6).',
     hasMainResult: false,
     inputs: const [
-      CalcInput(key: 'actual', labelBn: 'প্রকৃত প্রডাকশন', labelEn: 'Actual Production', defaultValue: 90),
-      CalcInput(key: 'target', labelBn: 'লক্ষ্য প্রডাকশন', labelEn: 'Target Production', defaultValue: 100),
+      CalcInput(key: 'actual', labelBn: 'প্রকৃত প্রডাকশন', labelEn: 'Actual Production', unit: 'm/day', defaultValue: 90),
+      CalcInput(key: 'target', labelBn: 'লক্ষ্য প্রডাকশন', labelEn: 'Target Production', unit: 'm/day', defaultValue: 100),
       CalcInput(key: 'ppm', labelBn: 'PPM', labelEn: 'PPM', unit: 'picks/min', defaultValue: 200),
-      CalcInput(key: 'hours', labelBn: 'ঘণ্টা/দিন', labelEn: 'Hours/day', defaultValue: 24),
+      CalcInput(key: 'hours', labelBn: 'ঘণ্টা/দিন', labelEn: 'Hours/day', unit: 'h', defaultValue: 24),
       CalcInput(key: 'ppi', labelBn: 'PPI', labelEn: 'PPI', unit: '/inch', defaultValue: 80),
       CalcInput(key: 'rpm', labelBn: 'লুম RPM', labelEn: 'Loom RPM', defaultValue: 220),
     ],

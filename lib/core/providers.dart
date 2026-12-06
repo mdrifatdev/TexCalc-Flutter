@@ -308,14 +308,31 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: isDark ? const Color(0xFF262C38) : Colors.white,
+      // v1.0.30 (screenshot feedback, item 3 — card-in-card): the old
+      // light fill was plain white, exactly the card surface, so the
+      // pill fields melted into the CalculateCard with only a faint
+      // 7%-black hairline between them. The fill is now a warm grey
+      // (light) / a lighter ink (dark) that always differs from the
+      // card surface, and the border is a visible warm grey / slate
+      // instead of a near-invisible alpha hairline. Contrast checked:
+      // light border vs fill 1.54:1, vs card 1.81:1; dark border vs
+      // fill 1.78:1, vs card 2.22:1 — a clear boundary in both themes.
+      fillColor: isDark ? const Color(0xFF262C38) : const Color(0xFFF0EDE6),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(28),
-        borderSide: BorderSide(color: borderColor, width: 1),
+        borderSide: BorderSide(
+            color: isDark
+                ? const Color(0xFF4A5262)
+                : const Color(0xFFC9C0AD),
+            width: 1),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(28),
-        borderSide: BorderSide(color: borderColor, width: 1),
+        borderSide: BorderSide(
+            color: isDark
+                ? const Color(0xFF4A5262)
+                : const Color(0xFFC9C0AD),
+            width: 1),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(28),
@@ -328,6 +345,22 @@ ThemeData buildTheme(Brightness brightness) {
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(28),
         borderSide: BorderSide(color: scheme.error, width: 2),
+      ),
+      // v1.0.30 (screenshot feedback, item 4): floating labels were
+      // small + faint wherever a field relied on the theme default
+      // (dropdowns, count fields) — the label is now 15px semibold in
+      // the full on-surface colour, floating and resting alike, so it
+      // never reads as a faded hint. NumField sets the same style
+      // explicitly; this is the fallback that makes it app-wide.
+      labelStyle: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurface,
+      ),
+      floatingLabelStyle: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurface,
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
     ),

@@ -236,12 +236,14 @@ void main() {
   });
 
   group('save button + auto-save', () {
-    // Round 5: the manual save is a SMALL secondary (tonal) button now
-    // — no longer the full-width primary blue button — because the
-    // silent auto-save already covers history. FilledButton.tonalIcon
-    // builds a _FilledButtonWithIcon subtype, so byType(FilledButton)
+    // v1.0.30 (screenshot feedback, item 2): the manual save is the
+    // PRIMARY action again — an Expanded button filling the bar, not
+    // the small secondary button round 5 shrank it to. (The silent
+    // auto-save still covers history; the manual button is the visible
+    // primary action.) FilledButton.tonalIcon builds a
+    // _FilledButtonWithIcon subtype, so byType(FilledButton)
     // (exact-type match) cannot find it — match with `is` instead.
-    testWidgets('secondary tonal "ইতিহাসে সংরক্ষণ করুন" button saves to history',
+    testWidgets('Expanded tonal "ইতিহাসে সংরক্ষণ করুন" button saves to history',
         (tester) async {
       final container = await pumpCalc(tester, 'sp-strength');
       expect(container.read(historyProvider), isEmpty);
@@ -250,8 +252,16 @@ void main() {
         matching: find.byWidgetPredicate((w) => w is FilledButton),
       );
       expect(button, findsOneWidget);
-      // Smaller than the old full-width bar button (800px test surface).
-      expect(tester.getSize(button).width, lessThan(400));
+      // Expanded again: it fills the bar (800px test surface), far
+      // wider than the small Reset button beside it.
+      expect(find.ancestor(of: button, matching: find.byType(Expanded)),
+          findsOneWidget);
+      expect(tester.getSize(button).width, greaterThan(400));
+      expect(tester.getSize(button).width,
+          greaterThan(tester.getSize(find.ancestor(
+            of: find.text('রিসেট'),
+            matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+          )).width));
       expect(find.descendant(of: button, matching: find.byIcon(Icons.history)),
           findsOneWidget);
       await tester.tap(find.text('ইতিহাসে সংরক্ষণ করুন'));

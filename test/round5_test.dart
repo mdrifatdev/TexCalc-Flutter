@@ -1,7 +1,9 @@
 // Design-feedback round 5 (v1.0.19 → v1.0.20): opaque sticky strip +
-// input-count gating, unit in the result card, smaller secondary save
-// button, scroll-end clearance, one unit rule everywhere, unit
-// converter pinned bar + swap button, ⋮ menu contents, Bangla audit.
+// input-count gating, unit in the result card, scroll-end clearance,
+// one unit rule everywhere, unit converter pinned bar + swap button,
+// ⋮ menu contents, Bangla audit. (The small secondary save button
+// round 5 introduced was reverted in v1.0.30 — screenshot feedback:
+// Save is Expanded again, the primary action.)
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,10 +144,10 @@ void main() {
           if (input.unit.isNotEmpty) withUnit++;
         }
       }
-      // 205 of 305 inputs now carry a unit suffix (was 204 of 302;
-      // step-2 fix added the dy-recipe soda-ash dose input with g/L,
-      // plus two unitless ratio inputs).
-      expect(withUnit, 205);
+      // 208 of 305 inputs now carry a unit suffix (was 205 of 305;
+      // v1.0.30 added m/day to Actual/Target Production and h to
+      // Hours/day on wv-efficiency — screenshot feedback, item 4).
+      expect(withUnit, 208);
     });
 
     test('Roll Length follows the rule; notes stay in the label', () {

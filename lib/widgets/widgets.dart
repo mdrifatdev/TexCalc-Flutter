@@ -725,7 +725,10 @@ class CalculateCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        // v1.0.30 (screenshot feedback, item 3): the old 16dp card
+        // padding plus the list's own 16dp gutter narrowed the fields
+        // for no reason — 12dp keeps the fields near full-width.
+        padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -821,13 +824,14 @@ class ResultCard extends StatelessWidget {
                       size: 20, color: scheme.primary),
                 ),
                 const SizedBox(width: 10),
-                // The title is long in Bangla at 2.0x text scale
-                // ('ফলাফল' ~161px) and would push the Share/Copy
-                // buttons off the card (wv-roll @2.0x, 360dp: +19px).
-                // It takes the remaining space and scales down instead;
-                // the Flexible also pushes the buttons to the right edge
-                // (no Spacer needed).
-                Flexible(
+                // v1.0.30 (screenshot feedback, item 1): this MUST be
+                // Expanded, not Flexible — Flexible sizes to the title's
+                // intrinsic width, so the Share/Copy buttons sat ~60dp
+                // short of the card's right edge with dead space after
+                // them. Expanded takes all remaining space and pins the
+                // buttons to the right edge; the FittedBox still scales
+                // the title down at 2.0x instead of pushing them off.
+                Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,

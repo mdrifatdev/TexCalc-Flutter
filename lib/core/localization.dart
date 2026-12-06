@@ -30,7 +30,7 @@ const Map<String, Map<String, String>> _t = {
     'liveHint': 'সব ইনপুট দিন — ফলাফল এখানে দেখাবে, Calculate চাপতে হবে না',
     'bidirectionalHint': 'যেকোনো একটি ফিল্ডে মান লিখুন — বাকিগুলো স্বয়ংক্রিয়ভাবে গণনা হবে',
     'calculators': 'ক্যালকুলেটর',
-    'version': 'ভার্সন 1.0.23',
+    'version': 'ভার্সন 1.0.24',
     'author': 'Md Rifat Aslam • Textile Engineer & Programmer',
     'lotSize': 'লট সাইজ',
     'aqlLevel': 'AQL লেভেল',
@@ -60,6 +60,8 @@ const Map<String, Map<String, String>> _t = {
     'allCategories': 'সব বিভাগ',
     'filterByCategory': 'বিভাগ দিয়ে ফিল্টার করুন',
     'invalidInput': 'সঠিক সংখ্যা লিখুন — ইনপুটে শুধু সংখ্যা দিন',
+    'invalidDefects':
+        'ডিফেক্ট সংখ্যা ০ বা তার বেশি পূর্ণ সংখ্যা হতে হবে',
     'notComputable':
         'এই মান দিয়ে হিসাব করা যাবে না — ০ দিয়ে ভাগ বা ভুল মান দেখুন',
     'offlineMsg': 'TexCalc ইন্টারনেট ছাড়াই চলে — কারখানার ফ্লোরেও ব্যবহার করুন',
@@ -119,7 +121,7 @@ const Map<String, Map<String, String>> _t = {
     'liveHint': 'Enter all inputs — results appear here, no need to tap Calculate',
     'bidirectionalHint': 'Type in any field — the rest are calculated automatically',
     'calculators': 'calculators',
-    'version': 'Version 1.0.23',
+    'version': 'Version 1.0.24',
     'author': 'Md Rifat Aslam • Textile Engineer & Programmer',
     'lotSize': 'Lot Size',
     'aqlLevel': 'AQL Level',
@@ -149,6 +151,8 @@ const Map<String, Map<String, String>> _t = {
     'allCategories': 'All categories',
     'filterByCategory': 'Filter by category',
     'invalidInput': 'Please enter valid numbers only',
+    'invalidDefects':
+        'Defects found must be a whole number, 0 or more',
     'notComputable':
         'Cannot calculate with these values — check for division by zero or invalid values',
     'offlineMsg':

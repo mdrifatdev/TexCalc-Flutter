@@ -1199,6 +1199,16 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   /// invalid-input message under it instead of silently clearing.
   bool _lotInvalid = false;
 
+  /// Parsed "Defects Found" — null when empty or invalid. Bug 1: the
+  /// old `int.tryParse(...) ?? 0` turned garbage ('abc' / '-3' / '1.5')
+  /// into 0 defects and showed a false Pass.
+  int? _defectsParsed;
+
+  /// The defects field has text but is not a non-negative integer —
+  /// show the invalid-defects message under it, show NO verdict, and
+  /// never save the value to history.
+  bool _defectsInvalid = false;
+
   // Debounced auto-save to history (same pattern as the generic page):
   // 1 s after valid values stabilise, save once, deduped by input set.
   Timer? _autoSaveTimer;
@@ -1224,8 +1234,9 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   /// Shares the AQL result (used by the ⋮ menu and the result card).
   void _shareAql(bool isBn) {
     final r = _result;
-    if (r == null) return;
-    final found = int.tryParse(_defects.text.trim()) ?? 0;
+    final found = _defectsParsed;
+    // No valid defects value, no verdict to share (bug 1).
+    if (r == null || found == null) return;
     final text = buildShareText(
       title: isBn ? 'AQL স্যাম্পলিং' : 'AQL Sampling',
       inputs: [
@@ -1293,11 +1304,18 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   /// Silent live recompute: no history, no snackbar — typing or changing
   /// a dropdown updates the sample/accept/reject numbers on the spot.
   /// An unparseable lot size clears the result and flags the Bangla
-  /// invalid-input message instead of crashing.
+  /// invalid-input message instead of crashing. A "Defects Found" value
+  /// that is not a non-negative integer (bug 1) flags the defects error
+  /// and clears the parsed value, so no verdict is shown for it.
   void _recompute() {
     final lot = int.tryParse(_lot.text.trim());
+    final defects = int.tryParse(_defects.text.trim());
     setState(() {
       _lotInvalid = _lot.text.trim().isNotEmpty && lot == null;
+      _defectsInvalid = _defects.text.trim().isNotEmpty &&
+          (defects == null || defects < 0);
+      _defectsParsed =
+          (defects != null && defects >= 0) ? defects : null;
       _result = lot == null ? null : getAqlResult(lot, _aql, _level);
     });
     _scheduleAutoSave();
@@ -1305,7 +1323,8 @@ class _AqlPageState extends ConsumerState<AqlPage> {
 
   void _scheduleAutoSave() {
     _autoSaveTimer?.cancel();
-    if (!_userEdited || _result == null) return;
+    // Bug 1: never auto-save an invalid defects value.
+    if (!_userEdited || _result == null || _defectsInvalid) return;
     _autoSaveTimer = Timer(const Duration(seconds: 1), () {
       if (!mounted) return;
       final inputs = {
@@ -1320,7 +1339,8 @@ class _AqlPageState extends ConsumerState<AqlPage> {
   }
 
   void _saveHistory(bool isBn) {
-    if (_result == null) return;
+    // Bug 1: never save an entry whose defects value is invalid.
+    if (_result == null || _defectsInvalid) return;
     final prefs = ref.read(sharedPrefsProvider);
     final inputs = {
       'lot': _lot.text.trim(),
@@ -1369,8 +1389,10 @@ class _AqlPageState extends ConsumerState<AqlPage> {
     final isBn = ref.watch(isBnProvider);
     final prefs = ref.read(sharedPrefsProvider);
     final isFav = ref.watch(favoritesProvider).contains('tt-aql');
-    final found = int.tryParse(_defects.text.trim()) ?? 0;
-    final passed = _result != null && found <= _result!.accept;
+    // Bug 1: the verdict only exists for a valid non-negative integer
+    // defects value — garbage input shows no verdict at all.
+    final found = _defectsParsed;
+    final passed = _result != null && found != null && found <= _result!.accept;
     return Scaffold(
       appBar: AppBar(
         // The title sits close to the back arrow (was a wide gap).
@@ -1391,7 +1413,7 @@ class _AqlPageState extends ConsumerState<AqlPage> {
           // integers, so the setting does not apply here.
           CalculatorMenu(
             isBn: isBn,
-            shareEnabled: _result != null,
+            shareEnabled: _result != null && _defectsParsed != null,
             onShare: () => _shareAql(isBn),
             onShowFormula: _showFormula,
             onReportError: () => openFeedback(
@@ -1431,25 +1453,33 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                     labelBn: 'Reject (Re)',
                     labelEn: 'Reject (Re)',
                     value: '${_result!.reject}'),
-                rt(
-                    tr('verdict', isBn),
-                    tr('verdict', isBn),
-                    found <= _result!.accept
-                        ? tr('pass', isBn)
-                        : tr('fail', isBn)),
+                // Bug 1: no verdict row while the defects value is
+                // invalid — a false Pass must never appear.
+                if (found != null)
+                  rt(
+                      tr('verdict', isBn),
+                      tr('verdict', isBn),
+                      found <= _result!.accept
+                          ? tr('pass', isBn)
+                          : tr('fail', isBn)),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              passed
-                  ? (isBn
-                      ? '✅ পাওয়া ডিফেক্ট ($found) Accept সংখ্যার মধ্যে আছে — লট পাস।'
-                      : '✅ Defects found ($found) are within Accept — lot passes.')
-                  : (isBn
-                      ? '❌ পাওয়া ডিফেক্ট ($found) Accept সংখ্যা ছাড়িয়ে গেছে — লট ফেল।'
-                      : '❌ Defects found ($found) exceed Accept — lot fails.'),
-            ),
-            const SizedBox(height: 16),
+            // Bug 1: the Pass/Fail sentence only exists with a valid
+            // defects value.
+            if (found != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                passed
+                    ? (isBn
+                        ? '✅ পাওয়া ডিফেক্ট ($found) Accept সংখ্যার মধ্যে আছে — লট পাস।'
+                        : '✅ Defects found ($found) are within Accept — lot passes.')
+                    : (isBn
+                        ? '❌ পাওয়া ডিফেক্ট ($found) Accept সংখ্যা ছাড়িয়ে গেছে — লট ফেল।'
+                        : '❌ Defects found ($found) exceed Accept — lot fails.'),
+              ),
+              const SizedBox(height: 16),
+            ] else
+              const SizedBox(height: 16),
           ],
           // (2) Calculate card.
           CalculateCard(
@@ -1523,12 +1553,33 @@ class _AqlPageState extends ConsumerState<AqlPage> {
                 controller: _defects,
                 onChanged: (_) {
                   // The verdict line below reads this field, so the page
-                  // must rebuild as the user types.
+                  // must rebuild as the user types — and _recompute
+                  // refreshes the defects validation (bug 1) too.
                   _userEdited = true;
-                  setState(() {});
-                  _scheduleAutoSave();
+                  _recompute();
                 },
               ),
+              if (_defectsInvalid) ...[
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.error),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tr('invalidDefects', isBn),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontSize: 13,
+                            height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 16),

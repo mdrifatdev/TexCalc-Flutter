@@ -9,12 +9,14 @@ import 'pages/calculator_page.dart';
 import 'pages/category_page.dart';
 import 'pages/home_page.dart';
 import 'pages/intro_page.dart';
+import 'pages/knowledge_base_page.dart';
 
 /// Router: '/' is the 4-tab home shell. First launch shows the intro
 /// ('/intro', gated on the 'texcalc-intro-seen' flag); the calc route
 /// accepts saved history inputs via [GoRouterState.extra] so a tapped
 /// history entry reopens with its values prefilled.
-GoRouter buildRouter({required bool showIntro, required SharedPreferences prefs}) {
+GoRouter buildRouter(
+    {required bool showIntro, required SharedPreferences prefs}) {
   late final GoRouter router;
   router = GoRouter(
     initialLocation: showIntro ? '/intro' : '/',
@@ -26,6 +28,10 @@ GoRouter buildRouter({required bool showIntro, required SharedPreferences prefs}
           await prefs.setBool('texcalc-intro-seen', true);
           router.go('/');
         }),
+      ),
+      GoRoute(
+        path: '/knowledge',
+        builder: (context, state) => const KnowledgeBasePage(),
       ),
       GoRoute(
         path: '/category/:id',

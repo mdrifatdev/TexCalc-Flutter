@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/calculators.dart';
 import '../core/feedback.dart';
+import '../core/knowledge_base.dart';
 import '../core/localization.dart';
 import '../core/providers.dart';
 import '../widgets/widgets.dart';
@@ -813,6 +814,67 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
                 },
               );
             },
+          ),
+          // Knowledge Base entry (v1.0.31): offline Bn/En textile
+          // glossary. A tinted banner (same pattern as the category
+          // page banner), below the category grid and above the footer.
+          PressableScale(
+            child: Container(
+              padding: EdgeInsets.zero,
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(32),
+                border: Border.all(
+                    color: scheme.primary.withValues(alpha: 0.30)),
+              ),
+              child: InkWell(
+                onTap: () => context.push('/knowledge'),
+                borderRadius: BorderRadius.circular(32),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(Icons.menu_book,
+                            size: 30, color: scheme.primary),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr('knowledgeBase', isBn),
+                              style: const TextStyle(
+                                  fontSize: 17, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${knowledgeBaseTerms.length} '
+                              '${tr('kbTerms', isBn)} • '
+                              '${tr('kbSubtitle', isBn)}',
+                              style: TextStyle(
+                                color: Theme.of(context).hintColor,
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right,
+                          color: Theme.of(context).hintColor, size: 20),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: ExpressiveSpacing.xl),
           const Divider(height: 1),

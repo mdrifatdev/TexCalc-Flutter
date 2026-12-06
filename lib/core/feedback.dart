@@ -12,10 +12,14 @@ const String texcalcFeedbackEmail = 'mdrifatdevs@gmail.com';
 
 /// Pure, unit-testable: builds the mailto: link. The subject carries the
 /// calculator name for error reports, or is a plain feedback subject.
-Uri feedbackUri({String? calculatorName, String? details}) {
+/// Bug 16: the subject follows [isBn] — it used to be Bangla for every
+/// user. Defaults to English (the probe and the generic-feedback test
+/// call it without a language).
+Uri feedbackUri({String? calculatorName, String? details, bool isBn = false}) {
   final subject = calculatorName == null
-      ? 'TexCalc Feedback'
-      : 'TexCalc: ভুল রিপোর্ট — $calculatorName';
+      ? tr('feedbackSubject', isBn)
+      : tr('feedbackSubjectReport', isBn)
+          .replaceAll('{name}', calculatorName);
   final body = [
     if (calculatorName != null) 'Calculator: $calculatorName',
     if (details != null && details.isNotEmpty) 'Inputs: $details',
@@ -37,7 +41,8 @@ Future<void> openFeedback(
   String? calculatorName,
   String? details,
 }) async {
-  final uri = feedbackUri(calculatorName: calculatorName, details: details);
+  final uri = feedbackUri(
+      calculatorName: calculatorName, details: details, isBn: isBn);
   bool ok = false;
   try {
     ok = await launchUrl(uri, mode: LaunchMode.externalApplication);

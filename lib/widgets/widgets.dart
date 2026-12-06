@@ -792,7 +792,7 @@ class ResultCard extends StatelessWidget {
     final emphasized = Theme.of(context).extension<EmphasizedTextTheme>();
     final text = results
         .map((r) =>
-            '${r.label(isBn)}: ${r.value}${r.unit.isNotEmpty ? ' ${r.unit}' : ''}')
+            '${r.label(isBn)}: ${r.displayValue(isBn)}${r.unit.isNotEmpty ? ' ${r.unit}' : ''}')
         .join('\n');
     return Card(
       elevation: 0,
@@ -903,7 +903,7 @@ class ResultCard extends StatelessWidget {
                               textBaseline: TextBaseline.alphabetic,
                               children: [
                                 Text(
-                                  results[i].value,
+                                  results[i].displayValue(isBn),
                                   style: i == 0
                                       ? (emphasized?.headlineLarge ??
                                               const TextStyle(

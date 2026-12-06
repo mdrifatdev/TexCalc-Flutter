@@ -294,7 +294,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
             calcId: def.id,
             title: def.title(isBn),
             summary: _results!
-                .map((r) => '${r.label(isBn)}: ${r.value} ${r.unit}')
+                .map((r) => '${r.label(isBn)}: ${r.displayValue(isBn)} ${r.unit}')
                 .join(' • '),
             at: DateTime.now(),
             // Saved WITH the inputs so tapping the entry reopens the
@@ -391,7 +391,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
       ],
       results: [
         for (final r in _results!)
-          (r.label(isBn), '${r.value}${r.unit.isNotEmpty ? ' ${r.unit}' : ''}'),
+          (r.label(isBn), '${r.displayValue(isBn)}${r.unit.isNotEmpty ? ' ${r.unit}' : ''}'),
       ],
       formula: def.formula(isBn),
       isBn: isBn,
@@ -512,7 +512,7 @@ class _CalculatorPageState extends ConsumerState<CalculatorPage> {
               !_compactKeyboardChrome(context))
             StickyResultStrip(
               label: mainResult?.label(isBn) ?? tr('result', isBn),
-              value: mainResult?.value ?? '—',
+              value: mainResult?.displayValue(isBn) ?? '—',
               unit: mainResult?.unit ?? '',
             ),
           Expanded(

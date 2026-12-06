@@ -31,13 +31,19 @@ class CalcChoiceInput {
 }
 
 class CalcResult {
-  const CalcResult({required this.labelBn, required this.labelEn, required this.value, this.unit = '', this.isText = false});
+  const CalcResult({required this.labelBn, required this.labelEn, required this.value, this.valueBn, this.unit = '', this.isText = false});
   final String labelBn;
   final String labelEn;
-  final String value; // already formatted
+  final String value; // already formatted (English / language-neutral)
+  /// Bangla rendering of a text value; null means [value] is used in
+  /// both languages (numbers and language-neutral text).
+  final String? valueBn;
   final String unit;
   final bool isText;
   String label(bool isBn) => isBn ? labelBn : labelEn;
+  /// The value as shown on screen: the Bangla text in Bangla mode,
+  /// otherwise [value].
+  String displayValue(bool isBn) => isBn ? (valueBn ?? value) : value;
 }
 
 typedef ComputeFn = List<CalcResult> Function(Map<String, double> v, Map<String, String> choices);
@@ -140,6 +146,27 @@ CalcResult r(String bn, String en, double v, [String unit = '', int? d]) =>
     CalcResult(labelBn: bn, labelEn: en, value: _f(v, d), unit: unit);
 CalcResult rt(String bn, String en, String v) =>
     CalcResult(labelBn: bn, labelEn: en, value: v, isText: true);
+
+/// Text result with a separate Bangla value (bug 14): verdicts and
+/// grades must not stay English in Bangla mode. Numeric results use
+/// [r]; language-neutral text keeps [rt].
+CalcResult rtb(String bn, String en, String valueBn, String valueEn) =>
+    CalcResult(labelBn: bn, labelEn: en, value: valueEn, valueBn: valueBn, isText: true);
+
+/// Bangla renderings of the English strings TtqcFormulas returns
+/// (formulas.dart stays English — formulas_test.dart pins it).
+String _gradeBn(String en) => switch (en) {
+      'A (Pass)' => 'A (পাস)',
+      'B (Accept)' => 'B (গ্রহণযোগ্য)',
+      'C (Reject)' => 'C (বাতিল)',
+      _ => en,
+    };
+String _fabricGradeBn(String en) => switch (en) {
+      'Light' => 'হালকা',
+      'Medium' => 'মাঝারি',
+      'Heavy' => 'ভারী',
+      _ => en,
+    };
 
 final List<CalcDef> allCalculators = [
   // ── Spinning ─────────────────────────────────────────────────────────────
@@ -291,7 +318,8 @@ final List<CalcDef> allCalculators = [
         r('ট্র্যাভেলার স্পিড (মিটার/সেকেন্ড)', 'Traveler Speed (m/s)', ms, 'm/s'),
         r('সর্বোচ্চ RPM ($limitStr m/s সীমায়)', 'Max RPM (at $limitStr m/s limit)',
             SpinningFormulas.maxSpindleRpm(v['ringDia']!, limit), 'rpm', 0),
-        rt('সতর্কতা', 'Verdict',
+        rtb('সতর্কতা', 'Verdict',
+            ms <= limit ? 'নিরাপদ (≤ $limitStr m/s)' : 'সীমার বেশি — RPM বা রিং সাইজ কমান',
             ms <= limit ? 'Safe (≤ $limitStr m/s)' : 'Over limit — reduce RPM or ring size'),
       ];
     },
@@ -438,7 +466,8 @@ final List<CalcDef> allCalculators = [
       // as computed: it is the PPM x efficiency derivation, not a
       // second picks/min claim.
       if (eff > 100) {
-        results.add(rt('সতর্কতা', 'Warning',
+        results.add(rtb('সতর্কতা', 'Warning',
+            'এফিশিয়েন্সি ১০০%-এর বেশি — পিকস/মিনিট লুম RPM-এ সীমাবদ্ধ',
             'Efficiency over 100% — picks/min capped at loom RPM'));
       }
       return results;
@@ -570,8 +599,11 @@ final List<CalcDef> allCalculators = [
         r('B — কভার ফ্যাক্টর', 'B — Cover Factor', cfB),
         r('GSM পার্থক্য (%)', 'GSM Difference (%)', gsmDiff, '%'),
         r('কভার ফ্যাক্টর পার্থক্য (%)', 'Cover Factor Difference (%)', cfDiff, '%'),
-        rt('ভারী কাপড়', 'Heavier Fabric', v['gsmB']! >= v['gsmA']! ? 'B (heavier)' : 'A (heavier)'),
-        rt('ঘন কাপড়', 'Denser Fabric', cfB >= cfA ? 'B (denser)' : 'A (denser)'),
+        rtb('ভারী কাপড়', 'Heavier Fabric',
+            v['gsmB']! >= v['gsmA']! ? 'B (ভারী)' : 'A (ভারী)',
+            v['gsmB']! >= v['gsmA']! ? 'B (heavier)' : 'A (heavier)'),
+        rtb('ঘন কাপড়', 'Denser Fabric', cfB >= cfA ? 'B (ঘন)' : 'A (ঘন)',
+            cfB >= cfA ? 'B (denser)' : 'A (denser)'),
       ];
     },
   ),
@@ -663,16 +695,18 @@ final List<CalcDef> allCalculators = [
       CalcInput(key: 'shrink', labelBn: 'শ্রিংকেজ', labelEn: 'Shrinkage', unit: '%', defaultValue: 5),
       CalcInput(key: 'width', labelBn: 'ফাইনাল প্রস্থ', labelEn: 'Final Width', unit: 'cm', defaultValue: 150),
     ],
-    compute: (v, _) => [
-      r('সুতার Tex', 'Yarn Tex',
-          KnittingFormulas.yarnTexFromGsm(v['gsm']!, v['wpi']!, v['cpi']!, v['sl']!)),
-      r('সুতার Ne', 'Yarn Ne',
-          KnittingFormulas.yarnNeFromGsm(v['gsm']!, v['wpi']!, v['cpi']!, v['sl']!)),
-      r('গ্রে প্রস্থ (cm)', 'Grey Width (cm)',
-          KnittingFormulas.shrinkageAllowance(v['width']!, v['shrink']!), 'cm'),
-      rt('ফ্যাব্রিক গ্রেড', 'Fabric Grade',
-          TtqcFormulas.fabricGradeByGsm(v['gsm']!)),
-    ],
+    compute: (v, _) {
+      final grade = TtqcFormulas.fabricGradeByGsm(v['gsm']!);
+      return [
+        r('সুতার Tex', 'Yarn Tex',
+            KnittingFormulas.yarnTexFromGsm(v['gsm']!, v['wpi']!, v['cpi']!, v['sl']!)),
+        r('সুতার Ne', 'Yarn Ne',
+            KnittingFormulas.yarnNeFromGsm(v['gsm']!, v['wpi']!, v['cpi']!, v['sl']!)),
+        r('গ্রে প্রস্থ (cm)', 'Grey Width (cm)',
+            KnittingFormulas.shrinkageAllowance(v['width']!, v['shrink']!), 'cm'),
+        rtb('ফ্যাব্রিক গ্রেড', 'Fabric Grade', _fabricGradeBn(grade), grade),
+      ];
+    },
   ),
 
   CalcDef(
@@ -1120,9 +1154,10 @@ final List<CalcDef> allCalculators = [
     ],
     compute: (v, _) {
       final pts = TtqcFormulas.fabric4point(v['points']!, v['yards']!);
+      final grade = TtqcFormulas.gradeFromPoints(pts);
       return [
         r('4-Point স্কোর', '4-Point Score', pts),
-        rt('গ্রেড', 'Grade', TtqcFormulas.gradeFromPoints(pts)),
+        rtb('গ্রেড', 'Grade', _gradeBn(grade), grade),
         r('4-Point /100 m²', '4-Point /100 m²',
             TtqcFormulas.fabric4pointPer100m(v['points']!, v['yards']!, v['width']!)),
         r('শ্রিংকেজ (%)', 'Shrinkage (%)', TtqcFormulas.shrinkagePct(v['before']!, v['after']!), '%'),

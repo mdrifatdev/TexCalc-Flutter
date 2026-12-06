@@ -55,11 +55,18 @@ void main() {
       final uri = feedbackUri(
         calculatorName: 'GSM & Cover Factor',
         details: 'EPI: 100, PPI: 80',
+        isBn: true,
       );
       expect(uri.queryParameters['subject'],
           'TexCalc: ভুল রিপোর্ট — GSM & Cover Factor');
       expect(uri.queryParameters['body'], contains('GSM & Cover Factor'));
       expect(uri.queryParameters['body'], contains('EPI: 100'));
+    });
+
+    test('error report subject is English for English users', () {
+      final uri = feedbackUri(calculatorName: 'GSM & Cover Factor');
+      expect(uri.queryParameters['subject'],
+          'TexCalc: Formula wrong — GSM & Cover Factor');
     });
   });
 

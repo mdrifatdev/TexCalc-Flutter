@@ -118,7 +118,7 @@ class _IntroPageState extends ConsumerState<IntroPage> {
                       children: [
                         const SizedBox(height: 24),
                         _featureRow(context, Icons.calculate,
-                            '৬৩ ${tr('calculators', isBn)}'),
+                            '${isBn ? '৬৩' : '63'} ${tr('calculators', isBn)}'),
                         const SizedBox(height: 12),
                         _featureRow(
                             context,

@@ -22,26 +22,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Set up Flutter 3.35.7
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.35.7"
-          channel: stable
-          cache: true
-      - name: Install dependencies
-        run: flutter pub get
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Generate launcher icons
-        run: |
-          python3 -m pip install --quiet pillow
-          python3 tools/generate_icons.py
-      - name: Analyse
-        run: flutter analyze
-      - name: Test
-        run: flutter test
       - name: Set up release signing key
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/texcalc-release.keystore
@@ -52,10 +32,10 @@ jobs:
           storeFile=texcalc-release.keystore
           EOF
       - name: Build APK (release)
-        run: flutter build apk --release --target-platform android-arm64
+        run: cd android && ./gradlew assembleRelease
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: texcalc-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error

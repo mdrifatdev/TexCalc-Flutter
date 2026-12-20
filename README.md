@@ -1,6 +1,6 @@
 # TexCalc
 
-Bilingual (Bangla / English) textile calculator for Android & iOS — 67 calculators across 12 categories, fully offline. Flutter rebuild of [mdrifatdev/TexCalc](https://github.com/mdrifatdev/TexCalc).
+Native Kotlin/Android edition of TexCalc — 67 textile calculators across 12 categories, fully offline.
 
 ## Install
 
@@ -20,18 +20,16 @@ Download the latest APK from [Releases](https://github.com/mdrifatdev/TexCalc-Fl
 ```bash
 git clone https://github.com/mdrifatdev/TexCalc-Flutter.git
 cd TexCalc-Flutter
-flutter pub get
-flutter run            # run on a connected device
-flutter analyze        # check
-flutter test           # run tests
-flutter build apk --release --target-platform android-arm64   # release APK
+cd android
+./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
-Requires Flutter 3.35+ / Dart 3.9+. Every push to `main` auto-publishes a versioned release (version comes from `pubspec.yaml`).
+Requires Android Studio / Android SDK 35.
 
 ## Tech
 
-Flutter (Material 3) · Riverpod · go_router · shared_preferences · Sora font bundled offline.
+Kotlin · Android Material 3 · Android SharedPreferences · fully offline.
 
 ## Author
 

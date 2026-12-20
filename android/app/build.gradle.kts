@@ -3,14 +3,9 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("kotlin-android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
-    id("dev.flutter.flutter-gradle-plugin")
+    id("org.jetbrains.kotlin.android")
 }
 
-// Release signing: uses key.properties (created in CI from GitHub Secrets)
-// when present, so every build is signed with the SAME permanent release
-// key and phone updates work. Falls back to the debug key for local runs.
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
@@ -19,8 +14,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.mdrifatdev.texcalc"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    compileSdk = 35
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -32,18 +26,12 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.mdrifatdev.texcalc"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        minSdk = 23
+        targetSdk = 35
+        versionCode = 35
+        versionName = "1.0.35"
 
-        // Size: ship arm64-v8a only. The default fat APK bundles 3 ABIs
-        // (arm64, armeabi-v7a, x86_64) and was ~50 MB; arm64 alone is ~18 MB
-        // and runs on nearly all modern Android phones.
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -71,6 +59,10 @@ android {
     }
 }
 
-flutter {
-    source = "../.."
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
 }

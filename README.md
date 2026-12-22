@@ -33,4 +33,8 @@ Kotlin · Android Material 3 · Android SharedPreferences · fully offline.
 
 ## Author
 
-**Md. Rifat Aslam** ([@mdrifatdev](https://github.com/mdrifatdev)) — Textile Engineer & Programmer
+**Md Rifat** ([@mdrifatdev](https://github.com/mdrifatdev)) — Garment CAD & pattern learner and JavaScript developer. Portfolio: https://mdrifat.me
+
+---
+
+By **Md Rifat** ([@mdrifatdev](https://github.com/mdrifatdev)) — Garment CAD & pattern learner and JavaScript developer from Rangpur, Bangladesh. Portfolio: https://mdrifat.me

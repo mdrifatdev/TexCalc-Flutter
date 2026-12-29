@@ -33,7 +33,7 @@ class CategoryActivity : Activity() {
         list.adapter = CalculatorAdapter(items, isBn, emptySet(),
             onFavorite = {},
             onOpen = {
-                startActivity(Intent(context, CalculatorActivity::class.java).apply {
+                startActivity(Intent(this@CategoryActivity, CalculatorActivity::class.java).apply {
                     putExtra("calculator", it.id)
                 })
             })

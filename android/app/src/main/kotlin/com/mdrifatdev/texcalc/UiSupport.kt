@@ -27,10 +27,10 @@ class CalculatorAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
         Holder(TextView(parent.context).apply {
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+            setPadding(parent.context.dp(18), parent.context.dp(16), parent.context.dp(18), parent.context.dp(16))
             textSize = 16f
             setTextColor(0xFFEFF3FF.toInt())
-            background = roundedDrawable(0xFF1A2230.toInt(), dp(14))
+            background = roundedDrawable(0xFF1A2230.toInt(), parent.context.dp(14))
         })
 
     override fun getItemCount() = items.size
@@ -41,7 +41,7 @@ class CalculatorAdapter(
         holder.view.layoutParams = RecyclerView.LayoutParams(
             RecyclerView.LayoutParams.MATCH_PARENT,
             RecyclerView.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) }
+        ).apply { bottomMargin = holder.view.context.dp(8) }
     }
 }
 
@@ -52,10 +52,10 @@ class HistoryAdapter(
     class Holder(val view: TextView) : RecyclerView.ViewHolder(view)
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         Holder(TextView(parent.context).apply {
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+            setPadding(parent.context.dp(18), parent.context.dp(16), parent.context.dp(18), parent.context.dp(16))
             textSize = 16f
             setTextColor(0xFFEFF3FF.toInt())
-            background = roundedDrawable(0xFF1A2230.toInt(), dp(14))
+            background = roundedDrawable(0xFF1A2230.toInt(), parent.context.dp(14))
         })
     override fun getItemCount() = items.size
     override fun onBindViewHolder(holder: Holder, position: Int) {
@@ -65,6 +65,6 @@ class HistoryAdapter(
         holder.view.layoutParams = RecyclerView.LayoutParams(
             RecyclerView.LayoutParams.MATCH_PARENT,
             RecyclerView.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) }
+        ).apply { bottomMargin = holder.view.context.dp(8) }
     }
 }
